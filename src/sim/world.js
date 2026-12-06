@@ -1,21 +1,21 @@
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
-import {formationSlots,formationClearance} from "./formation.js";
+import {formationSlots,formationClearance,formationPlan,slotPoint,headingToward} from "./formation.js";
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-const finite=Number.isFinite;
+const finite=Number.isFinite, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createWorld(scenario){
   if(scenario.schemaVersion!==1||!finite(scenario.width)||!finite(scenario.depth)||scenario.width<20||scenario.depth<20||!Array.isArray(scenario.squads))throw new Error("Invalid scenario");
   const {width,depth}=scenario,actors=[],squads=new Map(),queue=[],events=[];
   const terrain=validateTerrain(scenario.terrain??[],width,depth),grid=new SpatialGrid();
+  const bounded=p=>({x:clamp(p.x,0,width),z:clamp(p.z,0,depth)});
   for(const s of scenario.squads){
     if(typeof s.id!=="string"||squads.has(s.id)||!["blue","red"].includes(s.side)||!finite(s.x)||!finite(s.z)||!Number.isInteger(s.count)||s.count<1||s.count>32)throw new Error("Invalid squad");
     const slots=formationSlots(s.count),pad=formationClearance(slots);
-    const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),target:null,route:[],status:"idle",reason:null,pad,members:[]};
+    const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[]};
     if(terrain.some(r=>inside(squad,r,pad)))throw new Error("Formation spawns in blocked terrain");
     for(let i=0;i<s.count;i++){
-      const {dx,dz}=slots[i];
-      const a={id:s.id+"/"+i,squadId:s.id,side:s.side,dx,dz,x:clamp(squad.x+dx,0,width),z:clamp(squad.z+dz,0,depth)};
+      const a={id:s.id+"/"+i,squadId:s.id,side:s.side,...bounded(slotPoint(squad,slots[i],0))};
       actors.push(a);squad.members.push(a);
     }
     squads.set(s.id,squad);
@@ -24,11 +24,59 @@ export function createWorld(scenario){
   let tick=0;
   function move(p,x,z,speed,pad){
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT;
+    if(d===0)return "arrived";
     const next=d<=travel?{x,z}:{x:p.x+dx/d*travel,z:p.z+dz/d*travel};
     if(terrain.some(r=>intersects(p,next,r,pad)))return "blocked";
     p.x=next.x;p.z=next.z;return d<=travel?"arrived":"moving";
   }
-  function block(s,reason){s.status="blocked";s.reason=reason;s.route=[];}
+  function block(s,reason){s.status="blocked";s.phase="blocked";s.reason=reason;s.route=[];}
+  function adopt(s,mode,slots,pad){s.mode=mode;s.slots=slots;s.pad=pad;}
+  function settle(s){
+    let settled=true;
+    for(let i=0;i<s.members.length;i++){
+      const a=s.members[i],p=bounded(slotPoint(s,s.slots[i],s.heading));
+      const result=move(a,p.x,p.z,3.5,0.25);
+      if(result==="blocked"){block(s,"member-obstructed");return false;}
+      if(result!=="arrived")settled=false;
+    }
+    return settled;
+  }
+  function run(s){
+    if(s.status!=="moving")return;
+    if(s.phase==="reform"){
+      if(settle(s))s.phase=s.route.length?"turn":"finish";
+      return;
+    }
+    if(s.phase==="turn"){
+      const p=s.route[0];
+      if(!p){s.phase="finish";return;}
+      const desired=distance(s,p)<1e-8?s.heading:Math.atan2(p.x-s.x,p.z-s.z);
+      s.heading=headingToward(s.heading,desired,DT*1.2);
+      const aligned=Math.abs(Math.atan2(Math.sin(desired-s.heading),Math.cos(desired-s.heading)))<1e-8;
+      if(settle(s)&&aligned)s.phase="travel";
+      return;
+    }
+    if(s.phase==="travel"){
+      const p=s.route[0];
+      if(!p){s.phase="finish";return;}
+      const result=move(s,p.x,p.z,3,s.pad);
+      if(result==="blocked"){block(s,"route-obstructed");return;}
+      if(!settle(s)&&s.status==="blocked")return;
+      if(result==="arrived"){s.route.shift();s.phase="reform";}
+      return;
+    }
+    if(s.phase==="finish"){
+      if(!settle(s))return;
+      // Regain spread only where all headings and the transition envelope fit.
+      if(s.mode==="compact"){
+        const slots=formationSlots(s.members.length),pad=formationClearance(slots);
+        if(!terrain.some(r=>inside(s,r,Math.max(pad,s.pad)))&&s.x>=pad&&s.z>=pad&&s.x<=width-pad&&s.z<=depth-pad){
+          adopt(s,"spread",slots,pad);s.phase="reform";return;
+        }
+      }
+      s.target=null;s.status="arrived";s.phase="idle";
+    }
+  }
   return {
     command(c){
       if(c?.type!=="move"||!squads.has(c.squadId)||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
@@ -38,26 +86,16 @@ export function createWorld(scenario){
       tick++;
       for(const c of queue.splice(0)){
         const s=squads.get(c.squadId);s.target={x:c.x,z:c.z};s.reason=null;
-        const route=planRoute(s,s.target,terrain,width,depth,s.pad);
-        if(route){s.route=route;s.status="moving";}else block(s,"no-clear-route");
+        // Superseding an order never teleports or overwrites individual positions.
+        const plan=formationPlan(s,s.target,s.members.length,s.mode,terrain,width,depth,planRoute,inside);
+        if(plan){adopt(s,plan.mode,plan.slots,plan.pad);s.route=plan.route;s.status="moving";s.phase="reform";}
+        else block(s,"no-clear-route");
         events.push({tick,...c});
       }
-      for(const s of squads.values()){
-        if(s.status==="moving"&&s.route.length){
-          const p=s.route[0],result=move(s,p.x,p.z,3,s.pad);
-          if(result==="blocked")block(s,"route-obstructed");else if(result==="arrived")s.route.shift();
-        }
-        let settled=true;
-        for(const a of s.members){
-          const result=move(a,clamp(s.x+a.dx,0,width),clamp(s.z+a.dz,0,depth),3.5,0.25);
-          if(result!=="arrived")settled=false;
-          if(result==="blocked"&&s.status==="moving")block(s,"member-obstructed");
-        }
-        if(s.status==="moving"&&!s.route.length&&settled){s.target=null;s.status="arrived";}
-      }
+      for(const s of squads.values())run(s);
       grid.rebuild(actors);
     },
-    snapshot(){return {tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z})=>({id,squadId,side,x,z})),squads:[...squads.values()].map(({id,side,x,z,target,route,status,reason})=>({id,side,x,z,target:target&&{...target},route:route.map(p=>({...p})),status,reason}))};},
+    snapshot(){return {tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z})=>({id,squadId,side,x,z})),squads:[...squads.values()].map(({id,side,x,z,heading,mode,phase,target,route,status,reason})=>({id,side,x,z,heading,mode,phase,target:target&&{...target},route:route.map(p=>({...p})),status,reason}))};},
     nearby(x,z,r){return grid.within(x,z,r).map(a=>({id:a.id,squadId:a.squadId,side:a.side,x:a.x,z:a.z}));},
     history(){return events.map(e=>({...e}));}
   };
