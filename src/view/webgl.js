@@ -1,4 +1,4 @@
-import {actorInstances,contactShadowInstances,staticInstances,clipBasis} from "./scene3d.js";
+import {actorInstances,vehicleInstances,contactShadowInstances,staticInstances,clipBasis} from "./scene3d.js";
 import {createPoseSampler} from "./miniatures.js";
 import {surfaceBuffer} from "./surface.js";
 const VS=`#version 300 es
@@ -69,7 +69,7 @@ export function createWebGLView(canvas){
    gl.useProgram(program);
    const a=clipBasis(view);gl.uniform2fv(uniforms.origin,a.origin);gl.uniform2fv(uniforms.axisX,a.x);gl.uniform2fv(uniforms.axisY,a.y);gl.uniform2fv(uniforms.axisZ,a.z);gl.uniform1f(uniforms.depthScale,1/(s.width+s.depth+100));
    const next=JSON.stringify([s.width,s.depth,s.terrain,s.hills]);if(key!==next){fixed.upload(staticInstances(s,view.elevation),gl.STATIC_DRAW);const ground=surfaceBuffer(view.elevation,s.terrain);groundCount=ground.length/7;gl.bindBuffer(gl.ARRAY_BUFFER,groundBuffer);gl.bufferData(gl.ARRAY_BUFFER,ground,gl.STATIC_DRAW);key=next;}
-   moving.upload([...contactShadowInstances(s,view),...actorInstances(s,poses.sample(s),view)],gl.DYNAMIC_DRAW);
+   moving.upload([...contactShadowInstances(s,view),...actorInstances(s,poses.sample(s),view),...vehicleInstances(s,view)],gl.DYNAMIC_DRAW);
    drawGround();fixed.draw();moving.draw();
    return true;
   }

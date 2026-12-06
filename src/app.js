@@ -1,5 +1,5 @@
 import {createClock} from "./core/clock.js";
-import {ruralField,generatedField} from "./world/scenario.js";
+import {ruralField,generatedField,transportField} from "./world/scenario.js";
 import {createElevation} from "./world/elevation.js";
 import {createWorld} from "./sim/world.js";
 import {cameraProjection,panCenter} from "./view/camera.js";
@@ -13,28 +13,54 @@ const clock=createClock(),battlePanel=document.querySelector("#battle");
 let scenario=ruralField(),elevation=null,world=createWorld(scenario),selected=null,speed=1,paused=false,last=null,ended=false;
 let center={x:500,z:500},zoom=1,mode="map",gesture=null;
 const pause=document.querySelector("#pause"),speedButton=document.querySelector("#speed"),viewButton=document.querySelector("#view");
-const groupPanel=document.querySelector("#formations");
-function select(id){selected=id;for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed",String(b.dataset.id===id));status.textContent="Selected. Choose a destination.";}
-for(const g of world.snapshotFor("blue").formations){
+const groupPanel=document.querySelector("#formations"),vehiclePanel=document.querySelector("#vehicles"),transportActions=document.querySelector("#transport-actions");
+const allButtons=()=>[...squadPanel.children,...groupPanel.children,...vehiclePanel.children];
+function select(id){transportFeedback="";selected=id;for(const b of allButtons())b.setAttribute("aria-pressed",String(b.dataset.id===id));status.textContent="Selected. Choose a destination.";}
+function rebuildRoster(){
+ groupPanel.replaceChildren();squadPanel.replaceChildren();vehiclePanel.replaceChildren();
+ const roster=world.snapshotFor("blue");
+ for(const g of roster.formations){
  const b=document.createElement("button");b.textContent=g.label;b.dataset.id=g.id;b.setAttribute("aria-pressed","false");b.onclick=()=>select(g.id);groupPanel.append(b);
 }
-for(const s of world.snapshotFor("blue").squads.filter(s=>s.side==="blue")){
+for(const s of roster.squads.filter(s=>s.side==="blue")){
  const b=document.createElement("button");b.textContent="Squad "+s.id.split("-")[1];b.dataset.id=s.id;b.setAttribute("aria-pressed","false");b.onclick=()=>select(s.id);squadPanel.append(b);
 }
+for(const v of roster.vehicles){
+ const b=document.createElement("button");b.textContent=v.label;b.dataset.id=v.id;b.setAttribute("aria-pressed","false");b.onclick=()=>select(v.id);vehiclePanel.append(b);
+ }
+ vehiclePanel.hidden=roster.vehicles.length===0;transportActions.hidden=vehiclePanel.hidden;
+ groupPanel.hidden=roster.formations.length===0;
+ document.querySelector("#scenario-guide").textContent=vehiclePanel.hidden?"Occupy and hold marked objectives. First side to 90 points wins.":"Select infantry to board or disembark. Select a vehicle to move it.";
+ document.querySelector("#transport-lab").textContent=vehiclePanel.hidden?"Transport lab":"Return to battle";
+}
+rebuildRoster();
 pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Resume":"Pause";};
 speedButton.onclick=()=>{speed=speed===4?1:speed*2;speedButton.textContent=speed+"×";};
 viewButton.onclick=()=>{mode=mode==="map"?"miniature":"map";viewButton.textContent=mode==="map"?"Miniature view":"Map view";viewButton.setAttribute("aria-pressed",String(mode==="miniature"));};
 const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
-document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=q.level==="company"?5:q.level==="platoon"?9:20;}else{center={x:500,z:500};zoom=1;}};
-function resetEncounter(){elevation=createElevation(scenario.width,scenario.depth,scenario.hills??[]);world=createWorld(scenario);glView?.reset();clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a formation.";document.querySelector("#field-name").textContent=scenario.id==="generated-district"?"Generated district · "+scenario.seed:"Rural encounter";}
+document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations,...s.vehicles].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=q.level==="company"?5:q.level==="platoon"?9:20;}else{center={x:500,z:500};zoom=1;}};
+function resetEncounter(){transportPending=null;transportFeedback="";elevation=createElevation(scenario.width,scenario.depth,scenario.hills??[]);world=createWorld(scenario);glView?.reset();clock.reset();rebuildRoster();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of allButtons())b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a formation.";document.querySelector("#field-name").textContent=scenario.id==="generated-district"?"Generated district · "+scenario.seed:scenario.id==="transport-field"?"Transport lab":"Rural encounter";}
 document.querySelector("#reset").onclick=resetEncounter;
+document.querySelector("#transport-lab").onclick=()=>{scenario=scenario.id==="transport-field"?ruralField():transportField();resetEncounter();};
 document.querySelector("#new-field").onclick=()=>{scenario=generatedField(scenario.seed+1);resetEncounter();};
 document.querySelector("#regroup").onclick=()=>{
  const s=world.snapshotFor("blue"),g=s.formations.find(g=>g.id===selected),ids=g?.squadIds??(selected?[selected]:[]);
  for(const id of ids)world.command({type:"regroup",squadId:id});
 };
+document.querySelector("#board").onclick=()=>{
+ const s=world.snapshotFor("blue"),q=s.squads.find(q=>q.id===selected);if(!q||q.vehicleId){transportFeedback="Select a squad on foot first.";status.textContent=transportFeedback;return;}
+ const v=s.vehicles.filter(v=>v.seats-v.passengerCount>=q.active&&v.status!=="moving").sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0];
+ if(!v){transportFeedback="No available transport.";status.textContent=transportFeedback;return;}
+ world.command({type:"board",vehicleId:v.id,squadId:q.id});transportPending={squadId:q.id,vehicleId:v.id,type:"board",tick:s.tick};
+};
+document.querySelector("#disembark").onclick=()=>{
+ const s=world.snapshotFor("blue"),q=s.squads.find(q=>q.id===selected);
+ if(!q?.vehicleId){transportFeedback="Select an embarked squad first.";status.textContent=transportFeedback;return;}
+ world.command({type:"disembark",vehicleId:q.vehicleId,squadId:q.id});transportPending={squadId:q.id,vehicleId:q.vehicleId,type:"disembark",tick:s.tick};
+};
+let transportPending=null,transportFeedback="";
 function viewport(){
  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
  if(!width||!height)return null;
@@ -46,12 +72,13 @@ function issueAt(e){
  const r=canvas.getBoundingClientRect(),{x,z}=v.projection.ground(e.clientX-r.left-canvas.clientLeft,e.clientY-r.top-canvas.clientTop);
  if(x<0||x>1000||z<0||z>1000)return;
  const px=e.clientX-r.left-canvas.clientLeft,py=e.clientY-r.top-canvas.clientTop;
- const marker=markerHit(formationMarkers(world.snapshotFor("blue"),v.projection,selected),px,py);
+ const snapshot=world.snapshotFor("blue");
+ const marker=markerHit(formationMarkers(snapshot,v.projection,selected),px,py);
  if(marker){select(marker);return;}
  const hit=detailLevel(v.projection)==="individual"?world.nearby(x,z,Math.max(2,8/v.projection.scale)).filter(a=>a.side==="blue").sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0]:null;
  if(hit){select(hit.squadId);return;}
- const g=world.snapshotFor("blue").formations.find(g=>g.id===selected);
- if(selected&&world.command(g?{type:"formation-move",formationId:selected,x,z}:{type:"move",squadId:selected,x,z}))status.textContent=selected+" · destination assigned";
+ const g=snapshot.formations.find(g=>g.id===selected),vehicle=snapshot.vehicles.find(v=>v.id===selected);
+ if(selected&&world.command(vehicle?{type:"vehicle-move",vehicleId:selected,x,z}:g?{type:"formation-move",formationId:selected,x,z}:{type:"move",squadId:selected,x,z}))status.textContent=selected+" · destination assigned";
 }
 canvas.onpointerdown=e=>{if(gesture||e.button!==0)return;gesture={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);};
 canvas.onpointermove=e=>{
@@ -78,9 +105,16 @@ function frame(t){
   if(viewNote.textContent!==note)viewNote.textContent=note;
   ctx.setTransform(v.dpr,0,0,v.dpr,0,0);drawField(ctx,v.projection,s,selected,active3d);
  }
- const q=s.squads.find(q=>q.id===selected),g=s.formations.find(g=>g.id===selected);
+ const q=s.squads.find(q=>q.id===selected),g=s.formations.find(g=>g.id===selected),vehicle=s.vehicles.find(v=>v.id===selected);
+ if(transportPending&&s.tick>transportPending.tick){
+  const event=world.history().findLast(e=>e.type===transportPending.type&&e.squadId===transportPending.squadId&&e.vehicleId===transportPending.vehicleId&&e.tick>transportPending.tick);
+  if(event){transportFeedback=event.accepted?(event.type==="board"?"Boarded":"Disembarked"):"Transport: "+event.reason;transportPending=null;}
+ }
+ if(!transportActions.hidden){document.querySelector("#board").disabled=!q||!!q.vehicleId||!!transportPending;document.querySelector("#disembark").disabled=!q?.vehicleId||!!transportPending;}
+ if(vehicle){const next=vehicle.label+" · "+vehicle.status+" · "+vehicle.passengerCount+"/"+vehicle.seats+" passengers · "+vehicle.crew.length+" crew"+(vehicle.reason?" · "+vehicle.reason:"");if(status.textContent!==next)status.textContent=next;}
+
  if(g&&!s.battle?.result){const c=g.order?.counts;const next=g.label+" · "+g.active+" active"+(c?" · "+c.arrived+" arrived / "+c.moving+" moving / "+c.blocked+" blocked / "+c.overridden+" overridden / "+c.incapacitated+" lost":" · choose destination");if(status.textContent!==next)status.textContent=next;}
- if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"% · cohesion "+Math.round(q.cohesion*100)+"% · fatigue "+Math.round(q.fatigue*100)+"%"+(q.recovering?" · recovering":"");if(status.textContent!==next)status.textContent=next;}
+ if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"% · cohesion "+Math.round(q.cohesion*100)+"% · fatigue "+Math.round(q.fatigue*100)+"%"+(q.recovering?" · recovering":"")+(q.vehicleId?" · aboard "+q.vehicleId:"")+(transportFeedback?" · "+transportFeedback:"");if(status.textContent!==next)status.textContent=next;}
  if(s.battle){
   const b=s.battle,result=b.result;ended=Boolean(result);
   const label=result?(result.winner==="draw"?"Draw":result.winner==="blue"?"Victory":"Defeat")+" · "+(result.reason==="objective-score"?"Objective score":"Force exhausted"):
@@ -89,6 +123,7 @@ function frame(t){
   battlePanel.dataset.result=result?.winner??"";
   if(result&&status.textContent!=="Encounter complete. Reset to play again.")status.textContent="Encounter complete. Reset to play again.";
  }
+ if(!s.battle){if(battlePanel.textContent!=="Transport lab · no combat")battlePanel.textContent="Transport lab · no combat";battlePanel.dataset.result="";}
  stats.textContent=s.actors.filter(a=>a.alive).length+" active · "+s.contacts.filter(c=>c.visible).length+" contacts · "+s.seconds.toFixed(1)+" s · "+timing.dropped.toFixed(2)+" s dropped";
  requestAnimationFrame(frame);
 }

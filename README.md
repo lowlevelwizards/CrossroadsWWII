@@ -27,3 +27,5 @@ Generated districts now include low metric hills affecting travel speed, optical
 Zoom-dependent friendly squad/platoon symbols, observed-contact clusters, selection and pressure cues share the same map hit-testing rules. Close 3D uses warm shading and cosmetic contact marks.
 
 Large populations (256+ individuals) use a deterministic four-phase observation schedule at the same per-observer cadence; the benchmark compares both observation modes.
+
+**Transport lab** is a separate non-combat prototype: select a vehicle and map destination, or select nearby infantry and use Board nearest / Disembark. Stable passenger and crew identities, capacity, terrain footprint and bounded motion are implemented; infantry encounter remains the default. See [W5 transport contract](docs/w5-units.md).

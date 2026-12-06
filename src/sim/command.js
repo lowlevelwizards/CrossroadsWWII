@@ -16,7 +16,7 @@ export function createCommandHierarchy(definitions,squads){
  function leaves(id){const g=groups.get(id);return g?g.children.flatMap(leaves):squads.has(id)?[id]:[];}
  function delegate(id,x,z,width,depth,tick){
   const g=groups.get(id);if(!g)return [];
-  const active=leaves(id).map(k=>squads.get(k)).filter(s=>s.status!=="incapacitated");
+  const active=leaves(id).map(k=>squads.get(k)).filter(s=>!["incapacitated","embarked"].includes(s.status));
   if(!active.length)return [];
   // Deterministic display-scale spacing across the destination, not a physical route.
   const orders=active.map((s,i)=>({type:"move",squadId:s.id,x:clamp(x,0,width),z:clamp(z+(i-(active.length-1)/2)*8,0,depth),source:"formation",formationId:id}));

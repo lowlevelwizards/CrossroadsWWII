@@ -1,8 +1,10 @@
 // The camera changes presentation only. Shared marker generation and hit tests.
 export function detailLevel(view){return view.oblique&&view.scale>=2.2?"individual":view.scale>=.85?"squad":"formation";}
 export function formationMarkers(s,view,selected=null){
- const level=detailLevel(view);if(level==="individual")return [];
- const squads=s.squads.filter(q=>q.active>0),byId=new Map(squads.map(q=>[q.id,q]));
+ const level=detailLevel(view);
+ const vehicleMarkers=(s.vehicles??[]).map(v=>{const p=view.project(v.x,v.z);return {id:v.id,ids:[],label:v.type==="truck"?"Truck":"Utility",x:p.x,y:p.y,active:v.passengerCount,selected:v.id===selected,pressure:0,vehicle:true};});
+ if(level==="individual")return vehicleMarkers;
+ const squads=s.squads.filter(q=>q.active>0&&!q.vehicleId),byId=new Map(squads.map(q=>[q.id,q]));
  const used=new Set(),markers=[];
  function add(q,ids,label){const p=view.project(q.x,q.z);markers.push({id:q.id,ids,label,x:p.x,y:p.y,active:q.active,selected:q.id===selected||ids.includes(selected),pressure:Math.max(0,...ids.map(id=>byId.get(id)?.suppression??0))});ids.forEach(id=>used.add(id));}
  if(level==="formation"){
@@ -17,7 +19,7 @@ export function formationMarkers(s,view,selected=null){
  for(const q of squads)if(!used.has(q.id))add(q,[q.id],q.id.replace(/^blue-/,"S"));
  const selectedGroup=s.formations?.find(g=>g.id===selected);
  if(selectedGroup)for(const m of markers)if(m.ids.some(id=>selectedGroup.squadIds.includes(id)))m.selected=true;
- return markers;
+ return [...markers,...vehicleMarkers];
 }
 export function markerHit(markers,x,y){
  let best=null,d=Infinity;
