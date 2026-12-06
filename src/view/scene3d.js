@@ -1,3 +1,4 @@
+import {miniatureParts} from "./miniatures.js";
 // Presentation-only metric boxes. Input is a redacted player snapshot.
 // x,y,z denote world coordinates; y is height.
 const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
@@ -23,16 +24,14 @@ export function staticInstances(s){
  }
  return result;
 }
-export function actorInstances(s){
- const result=[],heading=new Map(s.squads.map(q=>[q.id,q.heading]));
+export function actorInstances(s,poses=new Map(),view=null){
+ const result=[],squads=new Map(s.squads.map(q=>[q.id,q]));
  for(const a of s.actors){
   if(a.side!==s.perspective||a.alive===false)continue;
-  const h=heading.get(a.squadId)??0,c=Math.cos(h),n=Math.sin(h);
+  if(view){const p=view.project(a.x,a.z);if(view.scale<2.2||p.x<-30||p.x>view.width+30||p.y<-40||p.y>view.height+40)continue;}
+  const q=squads.get(a.squadId),h=q?.heading??0,c=Math.cos(h),n=Math.sin(h);
   const local=(x,y,z,w,ht,d,color)=>result.push(box(a.x+x*c+z*n,y,a.z-x*n+z*c,w,ht,d,color,h));
-  local(-.14,.30,0,.22,.60,.27,"494f3c");local(.14,.30,0,.22,.60,.27,"494f3c");
-  local(0,.94,0,.61,.74,.43,"65765a");local(0,1.47,0,.49,.39,.47,"c2a58a");
-  local(0,1.66,0,.61,.26,.58,"46513d");local(-.39,.94,0,.18,.49,.25,"65765a");
-  local(.39,.94,0,.18,.49,.25,"65765a");
+  for(const p of miniatureParts(poses.get(a.id),q?.leaderId===a.id))local(p.x,p.y,p.z,p.w,p.h,p.d,p.color);
  }
  return result;
 }

@@ -26,7 +26,7 @@ const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
 document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
-document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
+document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());glView?.reset();clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
 document.querySelector("#regroup").onclick=()=>{
  const s=world.snapshotFor("blue"),g=s.formations.find(g=>g.id===selected),ids=g?.squadIds??(selected?[selected]:[]);
  for(const id of ids)world.command({type:"regroup",squadId:id});

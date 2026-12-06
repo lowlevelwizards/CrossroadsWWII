@@ -1,4 +1,5 @@
 import {actorInstances,staticInstances,clipBasis} from "./scene3d.js";
+import {createPoseSampler} from "./miniatures.js";
 const VS=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 vertex;
@@ -45,9 +46,10 @@ export function createWebGLView(canvas){
  gl.bindBuffer(gl.ARRAY_BUFFER,instances);
  for(const [index,count,offset] of [[2,3,0],[3,3,12],[4,3,24],[5,1,36]]){gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,count,gl.FLOAT,false,40,offset);gl.vertexAttribDivisor(index,1);}
  const uniforms=Object.fromEntries(["origin","axisX","axisY","axisZ","depthScale"].map(k=>[k,gl.getUniformLocation(program,k)]));
- let key=null,statics=[];
+ let key=null,statics=[];const poses=createPoseSampler();
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  return {
+  reset(){poses.reset();},
   draw(view,s,dpr){
    if(gl.isContextLost())return false;
    const w=Math.round(view.width*dpr),h=Math.round(view.height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -55,7 +57,7 @@ export function createWebGLView(canvas){
    gl.useProgram(program);gl.bindVertexArray(vao);
    const a=clipBasis(view);gl.uniform2fv(uniforms.origin,a.origin);gl.uniform2fv(uniforms.axisX,a.x);gl.uniform2fv(uniforms.axisY,a.y);gl.uniform2fv(uniforms.axisZ,a.z);gl.uniform1f(uniforms.depthScale,1/(s.width+s.depth+100));
    const next=JSON.stringify([s.width,s.depth,s.terrain]);if(key!==next){statics=staticInstances(s);key=next;}
-   const data=new Float32Array([...statics,...actorInstances(s)].flat());
+   const data=new Float32Array([...statics,...actorInstances(s,poses.sample(s),view)].flat());
    gl.bindBuffer(gl.ARRAY_BUFFER,instances);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLES,0,36,data.length/10);
    return true;
   }
