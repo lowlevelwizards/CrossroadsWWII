@@ -20,9 +20,12 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(url,{waitUntil:"networkidle"});
   await page.getByRole("button",{name:"Pause",exact:true}).click();
-  await page.getByRole("button",{name:"1st platoon",exact:true}).click();
   const map=page.locator("#map"),bounds=await map.boundingBox();
   assert.ok(bounds&&bounds.width>100&&bounds.height>100);
+  const marker=await map.evaluate(c=>{const scale=Math.min(c.clientWidth,c.clientHeight)/1000*.96;return {x:c.clientWidth/2+(220-500)*scale+c.clientLeft,y:c.clientHeight/2+(125-500)*scale+c.clientTop};});
+  await map.click({position:marker});
+  await page.waitForFunction(()=>document.querySelector("#squads button[data-id=blue-1]").getAttribute("aria-pressed")==="true");
+  await page.getByRole("button",{name:"1st platoon",exact:true}).click();
   await map.click({position:{x:bounds.width/2,y:bounds.height/2}});
   await page.getByRole("button",{name:"Resume",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("3 moving"));

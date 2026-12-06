@@ -16,3 +16,11 @@ test("pressure lowers posture without moving the actor root; parts stay bounded"
  assert.ok(Math.max(...low.map(v=>v.y+v.h/2))<Math.max(...plain.map(v=>v.y+v.h/2)));
  assert.ok(low.every(v=>[v.x,v.y,v.z,v.w,v.h,v.d].every(Number.isFinite)&&v.y-v.h/2>=-.01));
 });
+
+test("sideways slot movement drives local lateral leg motion, never root motion",()=>{
+ const p=createPoseSampler();p.sample(snap(0,0));const a=p.sample(snap(20,2)).get("a");
+ assert.equal(a.lateral,1);assert.equal(a.forward,0);
+ const parts=miniatureParts({...a,phase:Math.PI/2});
+ assert.notEqual(parts[0].x,-.16);assert.equal(parts[0].z,.06);
+ assert.equal(a.x,2);assert.equal(a.z,10);
+});

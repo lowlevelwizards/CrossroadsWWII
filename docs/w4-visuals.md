@@ -23,3 +23,6 @@ Warm muted color grading and cosmetic contact marks (not true cast shadows). Thr
 
 ## W4g — large-population observation schedule
 256+ individuals automatically stagger observations over four deterministic persistent-roster phases. Each observer retains 5Hz cadence; shared sightings remain current for up to three ticks after the last actual sample. Initial sample is synchronized, dead roster entries retain phase assignments, and memory stores copied coordinates only. Separate coarse side-filtered grids reduce irrelevant queries; small scenarios retain exact previous synchronized cadence. This deliberately changes sampling times in large scenarios (not a bit-identical combat optimization), is independent of camera, and does not simplify individual identity or motion. Bench runs both modes on identical workloads. No dynamic activity LOD, long-duration load gate or GPU benchmark yet.
+
+## W4h — pose refinement and interaction evidence
+Use local displacement direction for forward/backward/lateral cosmetic step motion, small coherent torso sway, broad collar and kit shapes. No foot IK, ground contact solver or historical kit claim. Browser smoke selects an actual initial squad marker before exercising group orders, and captures close-up/elevated screenshots. Maintain single animation owner and unchanged simulation root.
