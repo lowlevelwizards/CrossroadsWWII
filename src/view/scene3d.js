@@ -51,7 +51,7 @@ export function actorInstances(s,poses=new Map(),view=null,elevation=view?.eleva
 }
 // Shared camera's affine projection expressed in shader clip coordinates.
 export function clipBasis(view){
- const o=view.project(0,0,0),a=view.project(1,0,0),b=view.project(0,0,1),c=view.project(0,1,0);
+ const p=view.projectAbsolute??view.project,o=p(0,0,0),a=p(1,0,0),b=p(0,0,1),c=p(0,1,0);
  return {origin:[2*o.x/view.width-1,1-2*o.y/view.height],
   x:[2*(a.x-o.x)/view.width,-2*(a.y-o.y)/view.height],
   y:[2*(b.x-o.x)/view.width,-2*(b.y-o.y)/view.height],

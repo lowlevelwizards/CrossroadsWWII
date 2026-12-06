@@ -9,6 +9,7 @@ export function createElevation(width,depth,hills=[]){
  });
  if(!spec.length)return null;
  const nx=Math.ceil(width/10),nz=Math.ceil(depth/10),dx=width/nx,dz=depth/nz,stride=nx+1;
+ if(!Number.isSafeInteger(nx)||!Number.isSafeInteger(nz)||nx<1||nz<1||stride*(nz+1)>1000000)throw Error("Elevation grid exceeds budget");
  const heights=new Float64Array(stride*(nz+1));
  const vertex=(i,j)=>heights[j*stride+i];
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
