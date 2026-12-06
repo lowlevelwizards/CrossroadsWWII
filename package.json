@@ -9,6 +9,9 @@
   "scripts": {
     "test": "node --test",
     "dev": "node scripts/serve.js",
-    "bench": "node scripts/bench.js"
+    "bench": "node scripts/bench.js",
+    "audit:movement": "node scripts/movement-audit.js",
+    "audit:battle": "node scripts/battle-audit.js",
+    "bench:battle": "node scripts/bench-battle.js"
   }
 }
