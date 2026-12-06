@@ -13,13 +13,13 @@ export function readiness(s){
 }
 export const movementReadiness=s=>s.suppression>=.6?.55:s.suppression>=.3?.8:1;
 // Proposals read a single pre-resolution frame; outcomes apply simultaneously.
-export function resolveCombat({tick,seed,squads,actors,terrain,perception}){
+export function resolveCombat({tick,seed,squads,actors,terrain,perception,elevation=null}){
  const byId=new Map(actors.map(a=>[a.id,a]));
  const contacts=new Map(["blue","red"].map(side=>[side,perception.contacts(side).filter(c=>c.visible)]));
  const proposals=[];
  for(const s of squads){
   const members=living(s),r=readiness(s);if(!members.length)continue;
-  const candidates=contacts.get(s.side).filter(c=>byId.get(c.id)?.alive!==false&&members.some(a=>visibleBetween(a,c,terrain,180)));
+  const candidates=contacts.get(s.side).filter(c=>byId.get(c.id)?.alive!==false&&members.some(a=>visibleBetween(a,c,terrain,180,elevation)));
   candidates.sort((a,b)=>distance(s,a)-distance(s,b)||a.id.localeCompare(b.id));
   const contact=candidates[0];if(!contact)continue;
   const target=byId.get(contact.id);if(!target||target.side===s.side)continue;

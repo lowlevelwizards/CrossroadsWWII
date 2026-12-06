@@ -29,8 +29,8 @@ export function clipRect(a,b,r){
  }
  return {lo,hi};
 }
-export function visibleBetween(a,b,terrain,range=250){
- const distance=Math.hypot(a.x-b.x,a.z-b.z);if(distance>range)return false;
+export function visibleBetween(a,b,terrain,range=250,elevation=null){
+ const distance=Math.hypot(a.x-b.x,a.z-b.z);if(distance>range||elevation?.occludes(a,b))return false;
  let optical=distance;
  for(const r of terrain){
   const opacity=terrainProfile(r).opacity;if(!opacity)continue;

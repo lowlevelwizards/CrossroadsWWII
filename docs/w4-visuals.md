@@ -11,3 +11,6 @@ Seeded plot allocation inspired by Crossroads coordinate-keyed generation and Fi
 
 ## Scale and release evidence
 Dedicated active-battlefield CPU probe (256/1,024 individuals, 120 measured ticks) records mean, p95, peak, engagement count and remaining strength; not a GPU benchmark or proof of long-duration performance. Add independent public Pages byte comparison of index and application entry against fetched main in PR CI; non-blocking evidence because network availability is not a source regression. Do not claim production verified unless comparison succeeds.
+
+## W4 elevation authority
+A validated 10m piecewise-planar metric heightfield, triangular interpolation shared by slope and exact triangle-boundary optical checks. Slope slows actual bounded strides; route planning still uses horizontal geometric distance and does not optimize slope cost. Generated districts receive two seeded low hills outside building and water plots. Legacy authored fixtures remain flat. No steep cliffs or vehicle slope rules. Rendering integration follows on this branch; do not release elevation without shared camera and ground mesh.

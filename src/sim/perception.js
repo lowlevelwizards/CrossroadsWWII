@@ -2,7 +2,7 @@ import {visibleBetween} from "../world/terrain.js";
 export const OBSERVATION_PERIOD=4; // 5 Hz at 20 simulation ticks/s
 export const MEMORY_TICKS=600; // 30 simulated seconds
 const SIDES=["blue","red"];
-export function createPerception(terrain,range=250){
+export function createPerception(terrain,range=250,elevation=null){
  if(!Number.isFinite(range)||range<=0)throw new RangeError("Sight range");
  const knowledge=new Map(SIDES.map(s=>[s,new Map()]));
  let sampledTick=-1;
@@ -15,7 +15,7 @@ export function createPerception(terrain,range=250){
     if(observer.side!==side||observer.alive===false)continue;
     for(const enemy of grid.within(observer.x,observer.z,range)){
      if(enemy.side===side||enemy.alive===false||seen.get(enemy.id)?.lastSeenTick===tick)continue;
-     if(visibleBetween(observer,enemy,terrain,range)){
+     if(visibleBetween(observer,enemy,terrain,range,elevation)){
       // Copy the sampled location. Never retain a live actor reference.
       seen.set(enemy.id,{id:enemy.id,side:enemy.side,x:enemy.x,z:enemy.z,lastSeenTick:tick});
      }

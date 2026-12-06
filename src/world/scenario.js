@@ -37,4 +37,4 @@ export function ruralField(seed=1939){const base=trainingField(seed);return {...
  {id:"pond",kind:"water",x:690,z:360,width:70,depth:100}
  ]};}
 
-export function generatedField(seed=1939){return {...ruralField(seed),id:"generated-district",terrain:generateDistrict(seed)};}
+export function generatedField(seed=1939){return {...ruralField(seed),id:"generated-district",terrain:generateDistrict(seed),hills:[{x:175,z:400,radius:125,height:17+random(seed,1,1,91)*4},{x:835,z:650,radius:125,height:17+random(seed,2,1,91)*4}]};}
