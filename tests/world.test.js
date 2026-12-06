@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {random} from "../src/core/random.js";
+import {createClock,DT} from "../src/core/clock.js";
+import {SpatialGrid} from "../src/core/spatial.js";
+import {createWorld} from "../src/sim/world.js";
+import {trainingField} from "../src/world/scenario.js";
+test("seed is reproducible and half-open",()=>{assert.deepEqual(trainingField(),trainingField());assert.notDeepEqual(trainingField(1),trainingField(2));for(let i=0;i<5000;i++){const r=random(1939,i);assert.ok(r>=0&&r<1);}});
+test("clock bounds catchup and pause does not accumulate",()=>{const c=createClock();let ticks=0;assert.equal(c.advance(10,0,()=>ticks++).steps,0);assert.equal(c.advance(DT,1,()=>ticks++).steps,1);const result=c.advance(10,4,()=>ticks++);assert.equal(result.steps,8);assert.ok(result.dropped>0);assert.equal(ticks,9);});
+test("grid exact radius, negative cells and rebuilding",()=>{const g=new SpatialGrid(10);g.rebuild([{id:1,x:-1,z:0},{id:2,x:5,z:5},{id:3,x:10,z:0}]);assert.deepEqual(g.within(0,0,5).map(a=>a.id),[1]);g.rebuild([]);assert.equal(g.within(0,0,5).length,0);});
+test("commands tick-bound, deterministic, stable IDs and isolated snapshots",()=>{const a=createWorld(trainingField()),b=createWorld(trainingField());const before=a.snapshot(),cmd={type:"move",squadId:"blue-1",x:400,z:125};assert.equal(a.command(cmd),true);b.command(cmd);assert.deepEqual(a.snapshot(),before);assert.equal(a.command({...cmd,x:Infinity}),false);for(let i=0;i<2000;i++){a.step();b.step();}assert.deepEqual(a.snapshot(),b.snapshot());assert.deepEqual(a.history(),[{tick:1,...cmd}]);const end=a.snapshot();assert.equal(end.squads[0].x,400);assert.equal(end.squads[0].target,null);assert.deepEqual(end.actors.map(x=>x.id),before.actors.map(x=>x.id));end.actors[0].x=-100;assert.notEqual(a.snapshot().actors[0].x,-100);assert.ok(a.snapshot().actors.every(x=>x.x>=0&&x.x<=1000&&x.z>=0&&x.z<=1000));});
+test("same elapsed time at different frame cadence yields same simulation",()=>{const a=createWorld(trainingField()),b=createWorld(trainingField()),ca=createClock(),cb=createClock();const cmd={type:"move",squadId:"blue-2",x:500,z:300};a.command(cmd);b.command(cmd);for(let i=0;i<100;i++)ca.advance(0.01,1,()=>a.step());for(let i=0;i<20;i++)cb.advance(0.05,1,()=>b.step());assert.deepEqual(a.snapshot(),b.snapshot());});
