@@ -1,6 +1,6 @@
 import {trafficFrame,passingTarget} from "./traffic.js";
 import {terrainProfile,movementFactor} from "../world/terrain.js";
-import {createPerception,playerProjection,OBSERVATION_PERIOD} from "./perception.js";
+import {createPerception,playerProjection,OBSERVATION_PERIOD,STAGGER_THRESHOLD} from "./perception.js";
 import {resolveCombat,COMBAT_PERIOD,readiness,movementReadiness,living} from "./combat.js";
 import {createObjectives,OBJECTIVE_PERIOD} from "./objectives.js";
 import {oppositionOrders} from "./opposition.js";
@@ -33,7 +33,8 @@ export function createWorld(scenario){
   }
   const hierarchy=createCommandHierarchy(scenario.formations??[],squads);
   grid.rebuild(actors);
-  const perception=(scenario.perception===true||scenario.combat===true)?createPerception(terrain,250,elevation):null;
+  const staggered=scenario.perceptionMode==="staggered"||(scenario.perceptionMode!=="synchronized"&&actors.length>=STAGGER_THRESHOLD);
+  const perception=(scenario.perception===true||scenario.combat===true)?createPerception(terrain,250,elevation,{staggered}):null;
   perception?.sample(0,actors,grid);
   const combatEnabled=scenario.combat===true;
   const seed=Number.isInteger(scenario.seed)?scenario.seed:1939;
@@ -148,7 +149,7 @@ export function createWorld(scenario){
       const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(combatEnabled?actors.filter(a=>a.alive):actors):null;
       for(const s of squads.values())run(s,traffic);
       grid.rebuild(combatEnabled?actors.filter(a=>a.alive):actors);
-      if(perception&&tick%OBSERVATION_PERIOD===0)perception.sample(tick,actors,grid);
+      if(perception&&(staggered||tick%OBSERVATION_PERIOD===0))perception.sample(tick,actors,grid);
       if(combatEnabled&&tick%COMBAT_PERIOD===0){
         combatEvents.push(...resolveCombat({tick,seed,squads:[...squads.values()],actors,terrain,perception,elevation}));
         for(const s of squads.values())if(!living(s).length){s.status="incapacitated";s.phase="blocked";s.reason="no-active-members";s.route=[];}

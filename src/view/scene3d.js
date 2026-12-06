@@ -38,6 +38,18 @@ export function staticInstances(s,elevation=null){
  }
  return result;
 }
+export function contactShadowInstances(s,view){
+ if(!view||view.scale<2.2)return [];
+ const rows=[];
+ for(const a of s.actors){
+  if(!a.alive||a.side!==s.perspective)continue;
+  const p=view.project(a.x,a.z);if(p.x<-20||p.y<-20||p.x>view.width+20||p.y>view.height+20)continue;
+  const y=view.elevation?.height(a.x,a.z)??0;
+  // Grounded stylized contact mark, not a physical cast shadow.
+  rows.push(box(a.x+.12,y+.025,a.z+.10,.72,.025,.58,"58604b",.2));
+ }
+ return rows;
+}
 export function actorInstances(s,poses=new Map(),view=null,elevation=view?.elevation??null){
  const result=[],squads=new Map(s.squads.map(q=>[q.id,q]));
  for(const a of s.actors){

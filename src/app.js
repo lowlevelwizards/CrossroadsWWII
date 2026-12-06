@@ -4,6 +4,7 @@ import {createElevation} from "./world/elevation.js";
 import {createWorld} from "./sim/world.js";
 import {cameraProjection,panCenter} from "./view/camera.js";
 import {createWebGLView} from "./view/webgl.js";
+import {formationMarkers,markerHit,detailLevel} from "./view/readability.js";
 import {drawField} from "./view/field.js";
 const canvas=document.querySelector("#map"),ctx=canvas.getContext("2d"),stats=document.querySelector("#stats"),status=document.querySelector("#status"),squadPanel=document.querySelector("#squads");
 const glCanvas=document.querySelector("#scene3d"),viewNote=document.querySelector("#view-note");
@@ -26,7 +27,7 @@ viewButton.onclick=()=>{mode=mode==="map"?"miniature":"map";viewButton.textConte
 const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
-document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
+document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=q.level==="company"?5:q.level==="platoon"?9:20;}else{center={x:500,z:500};zoom=1;}};
 function resetEncounter(){elevation=createElevation(scenario.width,scenario.depth,scenario.hills??[]);world=createWorld(scenario);glView?.reset();clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a formation.";document.querySelector("#field-name").textContent=scenario.id==="generated-district"?"Generated district · "+scenario.seed:"Rural encounter";}
 document.querySelector("#reset").onclick=resetEncounter;
 document.querySelector("#new-field").onclick=()=>{scenario=generatedField(scenario.seed+1);resetEncounter();};
@@ -44,7 +45,10 @@ function issueAt(e){
  const v=viewport();if(!v)return;
  const r=canvas.getBoundingClientRect(),{x,z}=v.projection.ground(e.clientX-r.left-canvas.clientLeft,e.clientY-r.top-canvas.clientTop);
  if(x<0||x>1000||z<0||z>1000)return;
- const hit=world.nearby(x,z,Math.max(2,8/v.projection.scale)).filter(a=>a.side==="blue").sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
+ const px=e.clientX-r.left-canvas.clientLeft,py=e.clientY-r.top-canvas.clientTop;
+ const marker=markerHit(formationMarkers(world.snapshotFor("blue"),v.projection,selected),px,py);
+ if(marker){select(marker);return;}
+ const hit=detailLevel(v.projection)==="individual"?world.nearby(x,z,Math.max(2,8/v.projection.scale)).filter(a=>a.side==="blue").sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0]:null;
  if(hit){select(hit.squadId);return;}
  const g=world.snapshotFor("blue").formations.find(g=>g.id===selected);
  if(selected&&world.command(g?{type:"formation-move",formationId:selected,x,z}:{type:"move",squadId:selected,x,z}))status.textContent=selected+" · destination assigned";

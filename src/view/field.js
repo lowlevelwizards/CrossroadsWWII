@@ -1,3 +1,4 @@
+import {formationMarkers,contactMarkers,detailLevel} from "./readability.js";
 import {surfaceTriangles} from "./surface.js";
 // Diagnostic orthographic software projection. No physics or movement ownership.
 // All coordinates are meters except minimum screen-space icon sizes.
@@ -60,9 +61,9 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
    poly(ctx,top,"#aa9274");line(ctx,[top[0],top[1],top[2],top[3],top[0]],"#756a58",1);
   }});
  }
- const close=view.oblique&&view.scale>=2.2;
+ const close=detailLevel(view)==="individual";
  const headings=new Map(s.squads.map(q=>[q.id,q.heading]));
- for(const a of s.actors){
+ if(close)for(const a of s.actors){
   const foot=p(a.x,a.z);if(foot.x < -30||foot.y < -40||foot.x>view.width+30||foot.y>view.height+40)continue;
   objects.push({depth:foot.y,paint(){
    const chosen=selectedIds.has(a.squadId);
@@ -86,18 +87,28 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
    line(ctx,[chest,front],"#30362d",Math.max(1,scale*.12));
   }});
  }
- for(const c of s.contacts??[]){
-  const a=p(c.x,c.z);
+ for(const c of contactMarkers(s.contacts??[],view)){
+  const a=c;
   if(a.x<0||a.y<0||a.x>view.width||a.y>view.height)continue;
   objects.push({depth:a.y,paint(){
    ctx.save();ctx.globalAlpha=c.visible?1:.45;ctx.strokeStyle="#a45243";ctx.fillStyle="#a45243";ctx.lineWidth=1.2;
    ctx.beginPath();ctx.arc(a.x,a.y,c.visible?3:4,0,Math.PI*2);
    if(c.visible)ctx.fill();else{ctx.setLineDash([2,2]);ctx.stroke();}
+   if(c.count>1){ctx.font="10px system-ui";ctx.fillText(String(c.count),a.x+6,a.y-4);}
    ctx.restore();
   }});
  }
  objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();
- for(const q of s.squads){
+ for(const m of formationMarkers(s,view,selected)){
+  if(m.x<-25||m.y<-25||m.x>view.width+25||m.y>view.height+25)continue;
+  ctx.save();ctx.translate(m.x,m.y);ctx.fillStyle="#365d7b";ctx.strokeStyle=m.selected?"#fff":"#223948";ctx.lineWidth=m.selected?2:1;
+  ctx.fillRect(-13,-8,26,16);ctx.strokeRect(-13,-8,26,16);
+  ctx.strokeStyle="#e3e9df";line(ctx,[{x:-9,y:-5},{x:9,y:5}],"#e3e9df",1);line(ctx,[{x:-9,y:5},{x:9,y:-5}],"#e3e9df",1);
+  ctx.textAlign="center";ctx.font="bold 10px system-ui";ctx.fillStyle="#26342a";ctx.fillText(m.label,0,-12);ctx.fillText(String(m.active),0,20);
+  if(m.pressure>.3){ctx.fillStyle=m.pressure>.6?"#c17246":"#d6ba68";ctx.fillRect(-13,9,26*m.pressure,3);}
+  ctx.restore();
+ }
+ if(close)for(const q of s.squads){
   const a=p(q.x,q.z),b=p(q.x+Math.sin(q.heading)*9,q.z+Math.cos(q.heading)*9);
   if(a.x < -80||a.y < -80||a.x>view.width+80||a.y>view.height+80)continue;
   if(!close||selectedIds.has(q.id)){
