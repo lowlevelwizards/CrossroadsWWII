@@ -39,14 +39,21 @@ export function createWebGLView(canvas){
  const program=gl.createProgram(),vs=shader(gl.VERTEX_SHADER,VS),fs=shader(gl.FRAGMENT_SHADER,FS);
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
  gl.deleteShader(vs);gl.deleteShader(fs);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
- const mesh=gl.createBuffer(),instances=gl.createBuffer(),vao=gl.createVertexArray();
- gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,cube(),gl.STATIC_DRAW);
- gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
- gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.FLOAT,false,16,12);
- gl.bindBuffer(gl.ARRAY_BUFFER,instances);
- for(const [index,count,offset] of [[2,3,0],[3,3,12],[4,3,24],[5,1,36]]){gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,count,gl.FLOAT,false,40,offset);gl.vertexAttribDivisor(index,1);}
+ const mesh=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,cube(),gl.STATIC_DRAW);
+ function batch(){
+  const instances=gl.createBuffer(),vao=gl.createVertexArray();
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.FLOAT,false,16,12);
+  gl.bindBuffer(gl.ARRAY_BUFFER,instances);
+  for(const [index,count,offset] of [[2,3,0],[3,3,12],[4,3,24],[5,1,36]]){gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,count,gl.FLOAT,false,40,offset);gl.vertexAttribDivisor(index,1);}
+  let count=0;
+  return {upload(rows,usage){const data=new Float32Array(rows.flat());count=rows.length;gl.bindBuffer(gl.ARRAY_BUFFER,instances);gl.bufferData(gl.ARRAY_BUFFER,data,usage);},draw(){if(count){gl.bindVertexArray(vao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,count);}}};
+ }
+ const fixed=batch(),moving=batch();
  const uniforms=Object.fromEntries(["origin","axisX","axisY","axisZ","depthScale"].map(k=>[k,gl.getUniformLocation(program,k)]));
- let key=null,statics=[];const poses=createPoseSampler();
+ let key=null;const poses=createPoseSampler();
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  return {
   reset(){poses.reset();},
@@ -54,11 +61,11 @@ export function createWebGLView(canvas){
    if(gl.isContextLost())return false;
    const w=Math.round(view.width*dpr),h=Math.round(view.height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
    gl.viewport(0,0,w,h);gl.clearColor(.13,.17,.14,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-   gl.useProgram(program);gl.bindVertexArray(vao);
+   gl.useProgram(program);
    const a=clipBasis(view);gl.uniform2fv(uniforms.origin,a.origin);gl.uniform2fv(uniforms.axisX,a.x);gl.uniform2fv(uniforms.axisY,a.y);gl.uniform2fv(uniforms.axisZ,a.z);gl.uniform1f(uniforms.depthScale,1/(s.width+s.depth+100));
-   const next=JSON.stringify([s.width,s.depth,s.terrain]);if(key!==next){statics=staticInstances(s);key=next;}
-   const data=new Float32Array([...statics,...actorInstances(s,poses.sample(s),view)].flat());
-   gl.bindBuffer(gl.ARRAY_BUFFER,instances);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLES,0,36,data.length/10);
+   const next=JSON.stringify([s.width,s.depth,s.terrain]);if(key!==next){fixed.upload(staticInstances(s),gl.STATIC_DRAW);key=next;}
+   moving.upload(actorInstances(s,poses.sample(s),view),gl.DYNAMIC_DRAW);
+   fixed.draw();moving.draw();
    return true;
   }
  };

@@ -36,6 +36,12 @@ try{
   });
   assert.ok(gl.width>0&&gl.height>0&&!gl.lost);assert.equal(gl.error,0);
   await page.screenshot({path:"artifacts/browser/"+label+"-3d.png",fullPage:true});
+  await page.getByRole("button",{name:"Squad 1",exact:true}).click();
+  await page.getByRole("button",{name:"Focus",exact:true}).click();
+  await page.getByRole("button",{name:"Zoom in",exact:true}).click();
+  await delay(150);
+  await page.screenshot({path:"artifacts/browser/"+label+"-miniatures.png",fullPage:true});
+  await page.getByRole("button",{name:"1st platoon",exact:true}).click();
   await page.getByRole("button",{name:"Map view",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#scene3d").hidden);
   await page.getByRole("button",{name:"Regroup",exact:true}).click();

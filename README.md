@@ -2,8 +2,8 @@
 
 A browser-first, real-time WWII miniature battlefield simulation. Command formations; simulate individuals.
 
-## W4a/b — rural battlefield
-A deliberately small, playable movement lab: 96 persistent individuals in 12 squads on a fictional 1 km square test field. Select a friendly company, platoon or squad, click/tap the map to assign a destination, pause or change simulation speed, reset to the same seed. Switch between top-down map and native WebGL2 miniature view (software fallback). Drag to pan, zoom with controls or wheel, and focus on the selected squad. The 3D spike uses depth-tested instanced primitive geometry; heroic silhouette primitives and sampled locomotion/posture; not final artwork.
+## W4 visual foundation — rural battlefield
+A deliberately small, playable movement lab: 96 persistent individuals in 12 squads on a fictional 1 km square test field. Select a friendly company, platoon or squad, click/tap the map to assign a destination, pause or change simulation speed, reset to the same seed. Switch between top-down map and native WebGL2 miniature view (software fallback). Drag to pan, zoom with controls or wheel, and focus on the selected squad. The 3D spike uses depth-tested instanced primitive geometry; heroic silhouette primitives and sampled locomotion/posture; deterministic terrain detailing and separated static/dynamic GPU batches; not final artwork.
 
 Requires Node 22+ for tests. No runtime dependencies or build step yet.
 - `npm test` — deterministic simulation and contract tests.
