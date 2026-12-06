@@ -48,6 +48,11 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
   ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#26342a";ctx.fillText(z.label,c.x,c.y-5);
   if(z.claimant){ctx.fillStyle=color;ctx.fillRect(c.x-18,c.y+3,36*z.progress/6,3);}
  }
+ for(const d of s.depots??[]){
+  const c=p(d.x,d.z),rim=Array.from({length:33},(_,i)=>p(d.x+Math.cos(i*Math.PI/16)*d.radius,d.z+Math.sin(i*Math.PI/16)*d.radius));
+  ctx.save();ctx.globalAlpha=.16;poly(ctx,rim,"#658a80");ctx.restore();ctx.save();ctx.setLineDash([5,3]);line(ctx,rim,"#38645e",1.5);ctx.restore();
+  ctx.fillStyle="#294c45";ctx.font="bold 11px system-ui";ctx.textAlign="center";ctx.fillText(d.id==="blue-base"?"BASE":"DEPOT",c.x,c.y-16);
+ }
  const objects=[];
  if(!overlayOnly)for(const r of s.terrain){
   if(patches.includes(r))continue;

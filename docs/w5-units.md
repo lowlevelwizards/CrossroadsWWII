@@ -8,3 +8,6 @@ Closeout checks: failed boarding is atomic, moving disembark is rejected, capaci
 
 ## W5d/e — readiness and finite service resources (non-combat first)
 Authored normalized condition and energy in [0,1]; persistent crew availability, no-driver movement rejection, reduced readiness speed, distance-based game energy use, exact exhaustion stop, finite faction-owned depot stock. Service is an explicit tick-bound stationary/in-area transfer; no automatic recovery or stock creation. Resupply can clear disabled resource state but cannot restore unavailable crew. Legacy transport and infantry fixtures have no resource consumption. Values are fictional abstract game units, not real fuel or vehicle performance data. Combat, enemy observation, crew injury and objective integration remain gated. Separate logistics fixture for UI.
+
+## Logistics lab UI
+Separate opt-in scenario with low-energy/condition vehicles and two finite stock depots. Visible depot rings and stock readout; selected vehicle condition, available crew, remaining energy and service result. Explicit Service vehicle action; no stock creation or driver restoration. Browser smoke tests replenishment and return-to-battle. Existing transport lab and rural encounter remain separate.

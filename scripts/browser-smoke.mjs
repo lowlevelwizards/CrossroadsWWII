@@ -75,6 +75,16 @@ try{
   await page.getByRole("button",{name:"Return to battle",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#field-name").textContent==="Rural encounter");
   assert.equal(await page.locator("#transport-actions").isVisible(),false);
+  await page.getByRole("button",{name:"Logistics lab",exact:true}).click();
+  await page.getByRole("button",{name:"Transport truck",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("energy 35%"));
+  await page.getByRole("button",{name:"Service vehicle",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("energy 100%")&&document.querySelector("#status").textContent.includes("condition 100%"));
+  assert.ok((await page.locator("#depots").textContent()).includes("energy 85"));
+  await page.getByRole("button",{name:"Focus",exact:true}).click();
+  await page.screenshot({path:"artifacts/browser/"+label+"-logistics.png",fullPage:true});
+  await page.getByRole("button",{name:"Return to battle",exact:true}).click();
+  assert.equal(await page.locator("#service-actions").isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({viewport:label,webgl:gl,groupCommand:"passed",regroup:"passed",fallbackMap:"passed",pageErrors:errors.length}));
   await page.close();

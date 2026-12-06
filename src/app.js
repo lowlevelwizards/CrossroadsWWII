@@ -1,5 +1,5 @@
 import {createClock} from "./core/clock.js";
-import {ruralField,generatedField,transportField} from "./world/scenario.js";
+import {ruralField,generatedField,transportField,logisticsField} from "./world/scenario.js";
 import {createElevation} from "./world/elevation.js";
 import {createWorld} from "./sim/world.js";
 import {cameraProjection,panCenter} from "./view/camera.js";
@@ -13,7 +13,7 @@ const clock=createClock(),battlePanel=document.querySelector("#battle");
 let scenario=ruralField(),elevation=null,world=createWorld(scenario),selected=null,speed=1,paused=false,last=null,ended=false;
 let center={x:500,z:500},zoom=1,mode="map",gesture=null;
 const pause=document.querySelector("#pause"),speedButton=document.querySelector("#speed"),viewButton=document.querySelector("#view");
-const groupPanel=document.querySelector("#formations"),vehiclePanel=document.querySelector("#vehicles"),transportActions=document.querySelector("#transport-actions");
+const groupPanel=document.querySelector("#formations"),vehiclePanel=document.querySelector("#vehicles"),transportActions=document.querySelector("#transport-actions"),serviceActions=document.querySelector("#service-actions"),depotPanel=document.querySelector("#depots");
 const allButtons=()=>[...squadPanel.children,...groupPanel.children,...vehiclePanel.children];
 function select(id){transportFeedback="";selected=id;for(const b of allButtons())b.setAttribute("aria-pressed",String(b.dataset.id===id));status.textContent="Selected. Choose a destination.";}
 function rebuildRoster(){
@@ -30,8 +30,11 @@ for(const v of roster.vehicles){
  }
  vehiclePanel.hidden=roster.vehicles.length===0;transportActions.hidden=vehiclePanel.hidden;
  groupPanel.hidden=roster.formations.length===0;
+ serviceActions.hidden=!roster.depots.length;depotPanel.hidden=serviceActions.hidden;
  document.querySelector("#scenario-guide").textContent=vehiclePanel.hidden?"Occupy and hold marked objectives. First side to 90 points wins.":"Select infantry to board or disembark. Select a vehicle to move it.";
  document.querySelector("#transport-lab").textContent=vehiclePanel.hidden?"Transport lab":"Return to battle";
+ document.querySelector("#logistics-lab").hidden=scenario.id==="logistics-field";
+ if(scenario.id==="logistics-field")document.querySelector("#scenario-guide").textContent="Select a vehicle, move to a friendly depot and use Service. Depot stock is finite.";
 }
 rebuildRoster();
 pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Resume":"Pause";};
@@ -41,9 +44,10 @@ const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
 document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations,...s.vehicles].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=q.level==="company"?5:q.level==="platoon"?9:20;}else{center={x:500,z:500};zoom=1;}};
-function resetEncounter(){transportPending=null;transportFeedback="";elevation=createElevation(scenario.width,scenario.depth,scenario.hills??[]);world=createWorld(scenario);glView?.reset();clock.reset();rebuildRoster();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of allButtons())b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a formation.";document.querySelector("#field-name").textContent=scenario.id==="generated-district"?"Generated district · "+scenario.seed:scenario.id==="transport-field"?"Transport lab":"Rural encounter";}
+function resetEncounter(){transportPending=null;transportFeedback="";elevation=createElevation(scenario.width,scenario.depth,scenario.hills??[]);world=createWorld(scenario);glView?.reset();clock.reset();rebuildRoster();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of allButtons())b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a formation.";document.querySelector("#field-name").textContent=scenario.id==="generated-district"?"Generated district · "+scenario.seed:scenario.id==="transport-field"?"Transport lab":scenario.id==="logistics-field"?"Logistics lab":"Rural encounter";}
 document.querySelector("#reset").onclick=resetEncounter;
-document.querySelector("#transport-lab").onclick=()=>{scenario=scenario.id==="transport-field"?ruralField():transportField();resetEncounter();};
+document.querySelector("#transport-lab").onclick=()=>{scenario=scenario.vehicles?.length?ruralField():transportField();resetEncounter();};
+document.querySelector("#logistics-lab").onclick=()=>{scenario=logisticsField();resetEncounter();};
 document.querySelector("#new-field").onclick=()=>{scenario=generatedField(scenario.seed+1);resetEncounter();};
 document.querySelector("#regroup").onclick=()=>{
  const s=world.snapshotFor("blue"),g=s.formations.find(g=>g.id===selected),ids=g?.squadIds??(selected?[selected]:[]);
@@ -59,6 +63,13 @@ document.querySelector("#disembark").onclick=()=>{
  const s=world.snapshotFor("blue"),q=s.squads.find(q=>q.id===selected);
  if(!q?.vehicleId){transportFeedback="Select an embarked squad first.";status.textContent=transportFeedback;return;}
  world.command({type:"disembark",vehicleId:q.vehicleId,squadId:q.id});transportPending={squadId:q.id,vehicleId:q.vehicleId,type:"disembark",tick:s.tick};
+};
+document.querySelector("#service").onclick=()=>{
+ const s=world.snapshotFor("blue"),v=s.vehicles.find(v=>v.id===selected);
+ if(!v)return;
+ const d=s.depots.filter(d=>Math.hypot(v.x-d.x,v.z-d.z)<=d.radius).sort((a,b)=>Math.hypot(v.x-a.x,v.z-a.z)-Math.hypot(v.x-b.x,v.z-b.z))[0];
+ if(!d){transportFeedback="Outside service area";return;}
+ if(world.command({type:"service",vehicleId:v.id,depotId:d.id}))transportPending={vehicleId:v.id,type:"service",depotId:d.id,tick:s.tick};
 };
 let transportPending=null,transportFeedback="";
 function viewport(){
@@ -107,11 +118,16 @@ function frame(t){
  }
  const q=s.squads.find(q=>q.id===selected),g=s.formations.find(g=>g.id===selected),vehicle=s.vehicles.find(v=>v.id===selected);
  if(transportPending&&s.tick>transportPending.tick){
-  const event=world.history().findLast(e=>e.type===transportPending.type&&e.squadId===transportPending.squadId&&e.vehicleId===transportPending.vehicleId&&e.tick>transportPending.tick);
-  if(event){transportFeedback=event.accepted?(event.type==="board"?"Boarded":"Disembarked"):"Transport: "+event.reason;transportPending=null;}
+  const event=world.history().findLast(e=>e.type===transportPending.type&&e.squadId===transportPending.squadId&&e.depotId===transportPending.depotId&&e.vehicleId===transportPending.vehicleId&&e.tick>transportPending.tick);
+  if(event){transportFeedback=event.accepted?(event.type==="board"?"Boarded":event.type==="service"?"Serviced":"Disembarked"):(event.type==="service"?"Service: ":"Transport: ")+event.reason;transportPending=null;}
  }
  if(!transportActions.hidden){document.querySelector("#board").disabled=!q||!!q.vehicleId||!!transportPending;document.querySelector("#disembark").disabled=!q?.vehicleId||!!transportPending;}
- if(vehicle){const next=vehicle.label+" · "+vehicle.status+" · "+vehicle.passengerCount+"/"+vehicle.seats+" passengers · "+vehicle.crew.length+" crew"+(vehicle.reason?" · "+vehicle.reason:"");if(status.textContent!==next)status.textContent=next;}
+ if(!serviceActions.hidden){
+  document.querySelector("#service").disabled=!vehicle||vehicle.status==="moving"||!!transportPending;
+  const summary=s.depots.map(d=>(d.id==="blue-base"?"Base":"Forward depot")+" · energy "+Math.round(d.energy*100)+" · parts "+Math.round(d.parts*100)).join(" | ");
+  if(depotPanel.textContent!==summary)depotPanel.textContent=summary;
+ }
+ if(vehicle){const next=vehicle.label+" · "+vehicle.status+" · "+vehicle.passengerCount+"/"+vehicle.seats+" passengers · "+vehicle.crew.filter(c=>c.available).length+"/"+vehicle.crew.length+" crew"+(s.depots.length?" · energy "+Math.round(vehicle.energy*100)+"% · condition "+Math.round(vehicle.condition*100)+"%":"")+(vehicle.reason?" · "+vehicle.reason:"")+(transportFeedback?" · "+transportFeedback:"");if(status.textContent!==next)status.textContent=next;}
 
  if(g&&!s.battle?.result){const c=g.order?.counts;const next=g.label+" · "+g.active+" active"+(c?" · "+c.arrived+" arrived / "+c.moving+" moving / "+c.blocked+" blocked / "+c.overridden+" overridden / "+c.incapacitated+" lost":" · choose destination");if(status.textContent!==next)status.textContent=next;}
  if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"% · cohesion "+Math.round(q.cohesion*100)+"% · fatigue "+Math.round(q.fatigue*100)+"%"+(q.recovering?" · recovering":"")+(q.vehicleId?" · aboard "+q.vehicleId:"")+(transportFeedback?" · "+transportFeedback:"");if(status.textContent!==next)status.textContent=next;}
@@ -123,7 +139,7 @@ function frame(t){
   battlePanel.dataset.result=result?.winner??"";
   if(result&&status.textContent!=="Encounter complete. Reset to play again.")status.textContent="Encounter complete. Reset to play again.";
  }
- if(!s.battle){if(battlePanel.textContent!=="Transport lab · no combat")battlePanel.textContent="Transport lab · no combat";battlePanel.dataset.result="";}
+ if(!s.battle){const label=s.depots.length?"Logistics lab · finite supplies":"Transport lab · no combat";if(battlePanel.textContent!==label)battlePanel.textContent=label;battlePanel.dataset.result="";}
  stats.textContent=s.actors.filter(a=>a.alive).length+" active · "+s.contacts.filter(c=>c.visible).length+" contacts · "+s.seconds.toFixed(1)+" s · "+timing.dropped.toFixed(2)+" s dropped";
  requestAnimationFrame(frame);
 }

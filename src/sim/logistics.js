@@ -17,7 +17,7 @@ export function createLogistics(defs,width,depth,solid,inside){
    if(energy<=1e-9&&parts<=1e-9)return "nothing-to-service";
    v.energy=Math.min(1,v.energy+energy);v.condition=Math.min(1,v.condition+parts);
    d.energy=Math.max(0,d.energy-energy);d.parts=Math.max(0,d.parts-parts);
-   if(v.status==="disabled"&&v.energy>1e-9&&v.condition>0){v.status="idle";v.reason=null;v.target=null;}
+   if(v.status==="disabled"&&v.crew[0].available&&v.energy>1e-9&&v.condition>0){v.status="idle";v.reason=null;v.target=null;}
    return null;
   },
   has:id=>depots.has(id),
