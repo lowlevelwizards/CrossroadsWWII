@@ -8,3 +8,6 @@ Deterministic crop furrows, woodland canopy variations, orchard regularity, step
 
 ## W4d — first generated district
 Seeded plot allocation inspired by Crossroads coordinate-keyed generation and Fieldwork validated layout contracts. Three cross roads and one trunk road reserve corridors, eight varied agricultural/woodland/water plots and four farm footprints preserve spawn bands and objective clearings. Terrain is actual semantic world data. New field advances seed and starts a fresh encounter; Reset preserves current seed. Original rural fixture remains default. Tests check route reachability from every starting squad to every objective across five seeds. This is plot-based generation, not authentic regional geography, connected building interiors or terrain elevation.
+
+## Scale and release evidence
+Dedicated active-battlefield CPU probe (256/1,024 individuals, 120 measured ticks) records mean, p95, peak, engagement count and remaining strength; not a GPU benchmark or proof of long-duration performance. Add independent public Pages byte comparison of index and application entry against fetched main in PR CI; non-blocking evidence because network availability is not a source regression. Do not claim production verified unless comparison succeeds.

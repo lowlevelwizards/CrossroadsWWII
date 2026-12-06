@@ -19,3 +19,5 @@ Static rectangular obstacles, clearance-aware routing, bounded heading changes, 
 Browser verification (development-only): `npm install --no-save --package-lock=false playwright@1.56.1`, `npx playwright install chromium`, then `node scripts/browser-smoke.mjs`. CI publishes desktop and compact-viewport screenshots when available. Browser tests use software WebGL, not mobile device performance evidence.
 
 Use **New field** to start a deterministic generated rural district with the next seed; Reset replays the current field. The original rural encounter remains the default reference fixture.
+
+`npm run bench:battle` measures a concentrated 256/1,024-individual full simulation workload with movement, perception, combat and human behavior. No rendering; compare mean and p95, not just mean. CI also checks public Pages file bytes against current main on PRs as a non-blocking release-preflight report.
