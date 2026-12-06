@@ -4,15 +4,15 @@ function path(ctx,points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x
 function poly(ctx,points,color){path(ctx,points);ctx.closePath();ctx.fillStyle=color;ctx.fill();}
 function line(ctx,points,color,width=1){path(ctx,points);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
 const team=a=>a.side==="blue"?"#365d7b":"#99584a";
-export function drawField(ctx,view,s,selected){
+export function drawField(ctx,view,s,selected,overlayOnly=false){
  const selectedIds=new Set(s.formations?.find(g=>g.id===selected)?.squadIds??[selected]);
  const p=(x,z,h)=>view.project(x,z,h),quad=(x,z,w,d,h=0)=>[p(x,z,h),p(x+w,z,h),p(x+w,z+d,h),p(x,z+d,h)];
  ctx.clearRect(0,0,view.width,view.height);
- poly(ctx,quad(0,0,s.width,s.depth),"#9ea581");
+ if(!overlayOnly)poly(ctx,quad(0,0,s.width,s.depth),"#9ea581");
  const kind=r=>r.kind??(r.id==="pond"?"water":"structure");
  const colors={field:"#b4ae79",woodland:"#687d53",orchard:"#81915e",road:"#c6b99a",open:"#9ea581",water:"#78979a",wall:"#777563",structure:"#aa9274"};
  const patches=s.terrain.filter(r=>["open","field","woodland","orchard","road","water"].includes(kind(r))).sort((a,b)=>Number(kind(a)==="road")-Number(kind(b)==="road"));
- for(const r of patches){
+ if(!overlayOnly)for(const r of patches){
   poly(ctx,quad(r.x,r.z,r.width,r.depth),colors[kind(r)]);
   if(kind(r)==="woodland"||kind(r)==="orchard"){
    const spacing=kind(r)==="woodland"?14:20;
@@ -21,8 +21,8 @@ export function drawField(ctx,view,s,selected){
    }
   }
  }
- for(let i=100;i<s.width;i+=100)line(ctx,[p(i,0),p(i,s.depth)],"#7c896d",.65);
- for(let i=100;i<s.depth;i+=100)line(ctx,[p(0,i),p(s.width,i)],"#7c896d",.65);
+ if(!overlayOnly)for(let i=100;i<s.width;i+=100)line(ctx,[p(i,0),p(i,s.depth)],"#7c896d",.65);
+ if(!overlayOnly)for(let i=100;i<s.depth;i+=100)line(ctx,[p(0,i),p(s.width,i)],"#7c896d",.65);
  for(const q of s.squads){
   if(!q.target)continue;
   const color=q.status==="blocked"?"#af4937":selectedIds.has(q.id)?"#fff":"#687b7b";
@@ -37,7 +37,7 @@ export function drawField(ctx,view,s,selected){
   if(z.claimant){ctx.fillStyle=color;ctx.fillRect(c.x-18,c.y+3,36*z.progress/6,3);}
  }
  const objects=[];
- for(const r of s.terrain){
+ if(!overlayOnly)for(const r of s.terrain){
   if(patches.includes(r))continue;
   const h=view.oblique?5:0;
   const floor=quad(r.x,r.z,r.width,r.depth),top=quad(r.x,r.z,r.width,r.depth,h);
@@ -56,6 +56,7 @@ export function drawField(ctx,view,s,selected){
   objects.push({depth:foot.y,paint(){
    const chosen=selectedIds.has(a.squadId);
    if(a.alive===false){ctx.strokeStyle="#565e50";ctx.lineWidth=1.3;line(ctx,[{x:foot.x-3,y:foot.y-3},{x:foot.x+3,y:foot.y+3}],"#565e50",1.3);line(ctx,[{x:foot.x-3,y:foot.y+3},{x:foot.x+3,y:foot.y-3}],"#565e50",1.3);return;}
+   if(overlayOnly&&close){if(chosen){ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(foot.x,foot.y,4,2,0,0,Math.PI*2);ctx.stroke();}return;}
    if(!close){
     ctx.beginPath();ctx.arc(foot.x,foot.y,chosen?2.8:2.1,0,Math.PI*2);ctx.fillStyle=team(a);ctx.fill();
     if(chosen){ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.stroke();}

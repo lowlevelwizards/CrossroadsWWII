@@ -4,3 +4,5 @@ canvas:active{cursor:grabbing}
 #battle{padding:12px;background:#343e36;border:1px solid #626d55;font-weight:700;font-variant-numeric:tabular-nums;border-radius:5px}#battle[data-result=blue]{border-color:#91b99a}#battle[data-result=red]{border-color:#ba776a}
 
 #formations{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px;border-bottom:1px solid #626d55}#formations button{flex:1 1 auto}
+
+.field-wrap{position:relative;min-width:0}.field-wrap #map{position:relative}.field-wrap #scene3d{position:absolute;left:1px;top:1px;width:calc(100% - 2px);height:calc(100% - 2px);max-height:none;border:0;pointer-events:none}.field-wrap #scene3d[hidden]{display:none}#map.overlay{background:transparent}

@@ -2,8 +2,11 @@ import {createClock} from "./core/clock.js";
 import {ruralField} from "./world/scenario.js";
 import {createWorld} from "./sim/world.js";
 import {cameraProjection,panCenter} from "./view/camera.js";
+import {createWebGLView} from "./view/webgl.js";
 import {drawField} from "./view/field.js";
 const canvas=document.querySelector("#map"),ctx=canvas.getContext("2d"),stats=document.querySelector("#stats"),status=document.querySelector("#status"),squadPanel=document.querySelector("#squads");
+const glCanvas=document.querySelector("#scene3d"),viewNote=document.querySelector("#view-note");
+let glView=null,glUnavailable=false;
 const clock=createClock(),battlePanel=document.querySelector("#battle");
 let world=createWorld(ruralField()),selected=null,speed=1,paused=false,last=null,ended=false;
 let center={x:500,z:500},zoom=1,mode="map",gesture=null;
@@ -57,7 +60,17 @@ canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=clampZoom(zoom*(e.de
 function frame(t){
  const dt=last===null?0:(t-last)/1000;last=t;
  const timing=clock.advance(dt,paused||ended?0:speed,()=>world.step()),s=world.snapshotFor("blue"),v=viewport();
- if(v){ctx.setTransform(v.dpr,0,0,v.dpr,0,0);drawField(ctx,v.projection,s,selected);}
+ if(v){
+  let active3d=false;
+  if(mode==="miniature"&&!glUnavailable){
+   try{glView??=createWebGLView(glCanvas);active3d=Boolean(glView?.draw(v.projection,s,v.dpr));if(!glView)glUnavailable=true;}
+   catch(error){console.warn("3D fallback",error);glUnavailable=true;}
+  }
+  glCanvas.hidden=!active3d;canvas.classList.toggle("overlay",active3d);
+  const note=active3d?"3D · WebGL2":mode==="miniature"?"Miniature · software fallback":"Map";
+  if(viewNote.textContent!==note)viewNote.textContent=note;
+  ctx.setTransform(v.dpr,0,0,v.dpr,0,0);drawField(ctx,v.projection,s,selected,active3d);
+ }
  const q=s.squads.find(q=>q.id===selected),g=s.formations.find(g=>g.id===selected);
  if(g&&!s.battle?.result){const c=g.order?.counts;const next=g.label+" · "+g.active+" active"+(c?" · "+c.arrived+" arrived / "+c.moving+" moving / "+c.blocked+" blocked / "+c.overridden+" overridden / "+c.incapacitated+" lost":" · choose destination");if(status.textContent!==next)status.textContent=next;}
  if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"% · cohesion "+Math.round(q.cohesion*100)+"% · fatigue "+Math.round(q.fatigue*100)+"%"+(q.recovering?" · recovering":"");if(status.textContent!==next)status.textContent=next;}
