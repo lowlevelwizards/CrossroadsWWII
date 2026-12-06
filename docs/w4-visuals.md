@@ -5,3 +5,6 @@ Next: terrain materials, readable symbols, actual authoritative elevation (requi
 
 ## W4 visual terrain and batching
 Deterministic crop furrows, woodland canopy variations, orchard regularity, stepped roof and wall-cap silhouettes. Details remain cosmetic within existing terrain semantics; no fake elevation or added occlusion. Static geometry is uploaded only when terrain changes, with a separate dynamic actor batch and two instanced draws. No procedural geography, authoritative elevations, light/shadow system or final mesh assets yet.
+
+## W4d — first generated district
+Seeded plot allocation inspired by Crossroads coordinate-keyed generation and Fieldwork validated layout contracts. Three cross roads and one trunk road reserve corridors, eight varied agricultural/woodland/water plots and four farm footprints preserve spawn bands and objective clearings. Terrain is actual semantic world data. New field advances seed and starts a fresh encounter; Reset preserves current seed. Original rural fixture remains default. Tests check route reachability from every starting squad to every objective across five seeds. This is plot-based generation, not authentic regional geography, connected building interiors or terrain elevation.

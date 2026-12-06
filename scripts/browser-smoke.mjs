@@ -47,6 +47,10 @@ try{
   await page.getByRole("button",{name:"Regroup",exact:true}).click();
   await page.getByRole("button",{name:"Resume",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("3 overridden"));
+  await page.getByRole("button",{name:"New field",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#field-name").textContent==="Generated district · 1940");
+  await page.getByRole("button",{name:"Reset",exact:true}).click();
+  assert.equal(await page.locator("#field-name").textContent(),"Generated district · 1940");
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({viewport:label,webgl:gl,groupCommand:"passed",regroup:"passed",fallbackMap:"passed",pageErrors:errors.length}));
   await page.close();

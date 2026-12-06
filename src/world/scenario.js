@@ -1,3 +1,4 @@
+import {generateDistrict} from "./district.js";
 import {random} from "../core/random.js";
 export function trainingField(seed=1939,squadsPerSide=6){
   if(!Number.isInteger(seed)||!Number.isInteger(squadsPerSide)||squadsPerSide<1||squadsPerSide>500)throw new RangeError("fixture parameters");
@@ -35,3 +36,5 @@ export function ruralField(seed=1939){const base=trainingField(seed);return {...
  {id:"farm-east",kind:"structure",x:560,z:550,width:40,depth:25},
  {id:"pond",kind:"water",x:690,z:360,width:70,depth:100}
  ]};}
+
+export function generatedField(seed=1939){return {...ruralField(seed),id:"generated-district",terrain:generateDistrict(seed)};}
