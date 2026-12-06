@@ -8,7 +8,11 @@ const clock=createClock(),battlePanel=document.querySelector("#battle");
 let world=createWorld(ruralField()),selected=null,speed=1,paused=false,last=null,ended=false;
 let center={x:500,z:500},zoom=1,mode="map",gesture=null;
 const pause=document.querySelector("#pause"),speedButton=document.querySelector("#speed"),viewButton=document.querySelector("#view");
-function select(id){selected=id;for(const b of squadPanel.children)b.setAttribute("aria-pressed",String(b.dataset.id===id));status.textContent=id+" selected. Choose a destination.";}
+const groupPanel=document.querySelector("#formations");
+function select(id){selected=id;for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed",String(b.dataset.id===id));status.textContent="Selected. Choose a destination.";}
+for(const g of world.snapshotFor("blue").formations){
+ const b=document.createElement("button");b.textContent=g.label;b.dataset.id=g.id;b.setAttribute("aria-pressed","false");b.onclick=()=>select(g.id);groupPanel.append(b);
+}
 for(const s of world.snapshotFor("blue").squads.filter(s=>s.side==="blue")){
  const b=document.createElement("button");b.textContent="Squad "+s.id.split("-")[1];b.dataset.id=s.id;b.setAttribute("aria-pressed","false");b.onclick=()=>select(s.id);squadPanel.append(b);
 }
@@ -18,8 +22,8 @@ viewButton.onclick=()=>{mode=mode==="map"?"miniature":"map";viewButton.textConte
 const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
-document.querySelector("#focus").onclick=()=>{const q=world.snapshotFor("blue").squads.find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
-document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of squadPanel.children)b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
+document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
+document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
 function viewport(){
  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
  if(!width||!height)return null;
@@ -32,7 +36,8 @@ function issueAt(e){
  if(x<0||x>1000||z<0||z>1000)return;
  const hit=world.nearby(x,z,Math.max(2,8/v.projection.scale)).filter(a=>a.side==="blue").sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
  if(hit){select(hit.squadId);return;}
- if(selected&&world.command({type:"move",squadId:selected,x,z}))status.textContent=selected+" · destination assigned";
+ const g=world.snapshotFor("blue").formations.find(g=>g.id===selected);
+ if(selected&&world.command(g?{type:"formation-move",formationId:selected,x,z}:{type:"move",squadId:selected,x,z}))status.textContent=selected+" · destination assigned";
 }
 canvas.onpointerdown=e=>{if(gesture||e.button!==0)return;gesture={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);};
 canvas.onpointermove=e=>{
@@ -49,7 +54,8 @@ function frame(t){
  const dt=last===null?0:(t-last)/1000;last=t;
  const timing=clock.advance(dt,paused||ended?0:speed,()=>world.step()),s=world.snapshotFor("blue"),v=viewport();
  if(v){ctx.setTransform(v.dpr,0,0,v.dpr,0,0);drawField(ctx,v.projection,s,selected);}
- const q=s.squads.find(q=>q.id===selected);
+ const q=s.squads.find(q=>q.id===selected),g=s.formations.find(g=>g.id===selected);
+ if(g&&!s.battle?.result){const c=g.order?.counts;const next=g.label+" · "+g.active+" active"+(c?" · "+c.arrived+" arrived / "+c.moving+" moving / "+c.blocked+" blocked / "+c.overridden+" overridden / "+c.incapacitated+" lost":" · choose destination");if(status.textContent!==next)status.textContent=next;}
  if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"%";if(status.textContent!==next)status.textContent=next;}
  if(s.battle){
   const b=s.battle,result=b.result;ended=Boolean(result);

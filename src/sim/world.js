@@ -4,6 +4,7 @@ import {createPerception,playerProjection,OBSERVATION_PERIOD} from "./perception
 import {resolveCombat,COMBAT_PERIOD,readiness,movementReadiness,living} from "./combat.js";
 import {createObjectives,OBJECTIVE_PERIOD} from "./objectives.js";
 import {oppositionOrders} from "./opposition.js";
+import {createCommandHierarchy} from "./command.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -18,7 +19,7 @@ export function createWorld(scenario){
   for(const s of scenario.squads){
     if(typeof s.id!=="string"||squads.has(s.id)||!["blue","red"].includes(s.side)||!finite(s.x)||!finite(s.z)||!Number.isInteger(s.count)||s.count<1||s.count>32)throw new Error("Invalid squad");
     const slots=formationSlots(s.count),pad=formationClearance(slots);
-    const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[],suppression:0,engaged:false};
+    const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[],suppression:0,engaged:false,orderFormation:null,orderTick:null};
     if(solid.some(r=>inside(squad,r,pad)))throw new Error("Formation spawns in blocked terrain");
     for(let i=0;i<s.count;i++){
       const a={id:s.id+"/"+i,squadId:s.id,side:s.side,alive:true,casualtyTick:null,...bounded(slotPoint(squad,slots[i],0))};
@@ -26,6 +27,7 @@ export function createWorld(scenario){
     }
     squads.set(s.id,squad);
   }
+  const hierarchy=createCommandHierarchy(scenario.formations??[],squads);
   grid.rebuild(actors);
   const perception=(scenario.perception===true||scenario.combat===true)?createPerception(terrain):null;
   perception?.sample(0,actors,grid);
@@ -99,10 +101,15 @@ export function createWorld(scenario){
       s.target=null;s.status="arrived";s.phase="idle";
     }
   }
-  const snapshot=()=>({battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s)}))});
+  const snapshot=()=>({formations:hierarchy.snapshot(),battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s)}))});
   return {
     command(c){
-      if(objectives?.ended||c?.type!=="move"||!squads.has(c.squadId)||squads.get(c.squadId).status==="incapacitated"||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
+      if(objectives?.ended)return false;
+      if(c?.type==="formation-move"){
+        if(!hierarchy.has(c.formationId)||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
+        queue.push({type:c.type,formationId:c.formationId,x:c.x,z:c.z});return true;
+      }
+      if(c?.type!=="move"||!squads.has(c.squadId)||squads.get(c.squadId).status==="incapacitated"||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
       queue.push({type:"move",squadId:c.squadId,x:c.x,z:c.z});return true;
     },
     step(){
@@ -111,13 +118,18 @@ export function createWorld(scenario){
       if(scenario.opposition===true&&objectives){
         queue.push(...oppositionOrders(tick,[...squads.values()].filter(s=>s.side==="red"),objectives.snapshot().zones));
       }
-      for(const c of queue.splice(0)){
-        const s=squads.get(c.squadId);if(s.status==="incapacitated")continue;s.target={x:c.x,z:c.z};s.reason=null;
+      const orders=queue.splice(0);
+      for(const input of orders){
+        const delegated=input.type==="formation-move"?hierarchy.delegate(input.formationId,input.x,input.z,width,depth,tick):[input];
+        if(input.type==="formation-move")events.push({tick,...input});
+        for(const c of delegated){
+        const s=squads.get(c.squadId);if(s.status==="incapacitated")continue;s.target={x:c.x,z:c.z};s.reason=null;s.orderFormation=c.formationId??null;s.orderTick=tick;
         // Superseding an order never teleports or overwrites individual positions.
         const plan=formationPlan(s,s.target,s.members.length,s.mode,solid,width,depth,planRoute,inside);
         if(plan){adopt(s,plan.mode,plan.slots,plan.pad);s.route=plan.route;s.status="moving";s.phase="reform";}
         else block(s,"no-clear-route");
         events.push({tick,...c});
+        }
       }
       const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(combatEnabled?actors.filter(a=>a.alive):actors):null;
       for(const s of squads.values())run(s,traffic);

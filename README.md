@@ -2,8 +2,8 @@
 
 A browser-first, real-time WWII miniature battlefield simulation. Command formations; simulate individuals.
 
-## W2e/f — rural battlefield
-A deliberately small, playable movement lab: 96 persistent individuals in 12 squads on a fictional 1 km square test field. Select a friendly squad, click/tap the map to assign a destination, pause or change simulation speed, reset to the same seed. Switch between top-down and oblique miniature diagnostic views. Drag to pan, zoom with controls or wheel, and focus on the selected squad. The software projection is not a production 3D renderer.
+## W3a — rural battlefield
+A deliberately small, playable movement lab: 96 persistent individuals in 12 squads on a fictional 1 km square test field. Select a friendly company, platoon or squad, click/tap the map to assign a destination, pause or change simulation speed, reset to the same seed. Switch between top-down and oblique miniature diagnostic views. Drag to pan, zoom with controls or wheel, and focus on the selected squad. The software projection is not a production 3D renderer.
 
 Requires Node 22+ for tests. No runtime dependencies or build step yet.
 - `npm test` — deterministic simulation and contract tests.

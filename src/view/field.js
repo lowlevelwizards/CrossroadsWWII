@@ -5,6 +5,7 @@ function poly(ctx,points,color){path(ctx,points);ctx.closePath();ctx.fillStyle=c
 function line(ctx,points,color,width=1){path(ctx,points);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
 const team=a=>a.side==="blue"?"#365d7b":"#99584a";
 export function drawField(ctx,view,s,selected){
+ const selectedIds=new Set(s.formations?.find(g=>g.id===selected)?.squadIds??[selected]);
  const p=(x,z,h)=>view.project(x,z,h),quad=(x,z,w,d,h=0)=>[p(x,z,h),p(x+w,z,h),p(x+w,z+d,h),p(x,z+d,h)];
  ctx.clearRect(0,0,view.width,view.height);
  poly(ctx,quad(0,0,s.width,s.depth),"#9ea581");
@@ -24,8 +25,8 @@ export function drawField(ctx,view,s,selected){
  for(let i=100;i<s.depth;i+=100)line(ctx,[p(0,i),p(s.width,i)],"#7c896d",.65);
  for(const q of s.squads){
   if(!q.target)continue;
-  const color=q.status==="blocked"?"#af4937":q.id===selected?"#fff":"#687b7b";
-  line(ctx,[p(q.x,q.z),...q.route.map(r=>p(r.x,r.z))],color,q.id===selected?2:1);
+  const color=q.status==="blocked"?"#af4937":selectedIds.has(q.id)?"#fff":"#687b7b";
+  line(ctx,[p(q.x,q.z),...q.route.map(r=>p(r.x,r.z))],color,selectedIds.has(q.id)?2:1);
   const t=p(q.target.x,q.target.z);ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.strokeRect(t.x-5,t.y-5,10,10);
  }
  for(const z of s.battle?.zones??[]){
@@ -53,7 +54,7 @@ export function drawField(ctx,view,s,selected){
  for(const a of s.actors){
   const foot=p(a.x,a.z);if(foot.x < -30||foot.y < -40||foot.x>view.width+30||foot.y>view.height+40)continue;
   objects.push({depth:foot.y,paint(){
-   const chosen=a.squadId===selected;
+   const chosen=selectedIds.has(a.squadId);
    if(a.alive===false){ctx.strokeStyle="#565e50";ctx.lineWidth=1.3;line(ctx,[{x:foot.x-3,y:foot.y-3},{x:foot.x+3,y:foot.y+3}],"#565e50",1.3);line(ctx,[{x:foot.x-3,y:foot.y+3},{x:foot.x+3,y:foot.y-3}],"#565e50",1.3);return;}
    if(!close){
     ctx.beginPath();ctx.arc(foot.x,foot.y,chosen?2.8:2.1,0,Math.PI*2);ctx.fillStyle=team(a);ctx.fill();
@@ -87,7 +88,7 @@ export function drawField(ctx,view,s,selected){
  for(const q of s.squads){
   const a=p(q.x,q.z),b=p(q.x+Math.sin(q.heading)*9,q.z+Math.cos(q.heading)*9);
   if(a.x < -80||a.y < -80||a.x>view.width+80||a.y>view.height+80)continue;
-  if(!close||q.id===selected){
+  if(!close||selectedIds.has(q.id)){
    line(ctx,[a,b],team(q),1.3);ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillStyle="#253429";ctx.fillText(q.id+(q.suppression>=.6?" · pinned":q.engaged?" · contact":""),a.x,a.y-11);
   }
  }

@@ -15,7 +15,11 @@ export function trainingField(seed=1939,squadsPerSide=6){
 export function movementField(seed=1939){return {...trainingField(seed),id:"movement-field",terrain:[{id:"farm-west",x:360,z:200,width:100,depth:170},{id:"farm-east",x:580,z:590,width:120,depth:170},{id:"pond",x:440,z:430,width:100,depth:100}]};}
 
 // Fictional agricultural district. W1 fixtures remain unchanged for regressions.
-export function ruralField(seed=1939){const base=trainingField(seed);return {...base,squads:base.squads.map(s=>({...s,x:s.side==="blue"?220:780})),id:"rural-field",perception:true,combat:true,opposition:true,scoreTarget:90,objectives:[
+export function ruralField(seed=1939){const base=trainingField(seed);return {...base,squads:base.squads.map(s=>({...s,x:s.side==="blue"?220:780})),id:"rural-field",formations:["blue","red"].flatMap(side=>[
+ {id:side+"-p1",side,label:"1st platoon",level:"platoon",children:[1,2,3].map(n=>side+"-"+n)},
+ {id:side+"-p2",side,label:"2nd platoon",level:"platoon",children:[4,5,6].map(n=>side+"-"+n)},
+ {id:side+"-company",side,label:"Company",level:"company",children:[side+"-p1",side+"-p2"]}
+ ]),perception:true,combat:true,opposition:true,scoreTarget:90,objectives:[
  {id:"north",label:"North crossroads",x:500,z:250,radius:35},
  {id:"center",label:"Main junction",x:500,z:500,radius:35},
  {id:"south",label:"South road",x:500,z:750,radius:35}
