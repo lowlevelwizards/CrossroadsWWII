@@ -24,6 +24,10 @@ document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
 document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
 document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
+document.querySelector("#regroup").onclick=()=>{
+ const s=world.snapshotFor("blue"),g=s.formations.find(g=>g.id===selected),ids=g?.squadIds??(selected?[selected]:[]);
+ for(const id of ids)world.command({type:"regroup",squadId:id});
+};
 function viewport(){
  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
  if(!width||!height)return null;
@@ -56,7 +60,7 @@ function frame(t){
  if(v){ctx.setTransform(v.dpr,0,0,v.dpr,0,0);drawField(ctx,v.projection,s,selected);}
  const q=s.squads.find(q=>q.id===selected),g=s.formations.find(g=>g.id===selected);
  if(g&&!s.battle?.result){const c=g.order?.counts;const next=g.label+" · "+g.active+" active"+(c?" · "+c.arrived+" arrived / "+c.moving+" moving / "+c.blocked+" blocked / "+c.overridden+" overridden / "+c.incapacitated+" lost":" · choose destination");if(status.textContent!==next)status.textContent=next;}
- if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"%";if(status.textContent!==next)status.textContent=next;}
+ if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"% · cohesion "+Math.round(q.cohesion*100)+"% · fatigue "+Math.round(q.fatigue*100)+"%"+(q.recovering?" · recovering":"");if(status.textContent!==next)status.textContent=next;}
  if(s.battle){
   const b=s.battle,result=b.result;ended=Boolean(result);
   const label=result?(result.winner==="draw"?"Draw":result.winner==="blue"?"Victory":"Defeat")+" · "+(result.reason==="objective-score"?"Objective score":"Force exhausted"):

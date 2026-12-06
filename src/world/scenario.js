@@ -19,7 +19,7 @@ export function ruralField(seed=1939){const base=trainingField(seed);return {...
  {id:side+"-p1",side,label:"1st platoon",level:"platoon",children:[1,2,3].map(n=>side+"-"+n)},
  {id:side+"-p2",side,label:"2nd platoon",level:"platoon",children:[4,5,6].map(n=>side+"-"+n)},
  {id:side+"-company",side,label:"Company",level:"company",children:[side+"-p1",side+"-p2"]}
- ]),perception:true,combat:true,opposition:true,scoreTarget:90,objectives:[
+ ]),perception:true,combat:true,humanBehavior:true,opposition:true,scoreTarget:90,objectives:[
  {id:"north",label:"North crossroads",x:500,z:250,radius:35},
  {id:"center",label:"Main junction",x:500,z:500,radius:35},
  {id:"south",label:"South road",x:500,z:750,radius:35}

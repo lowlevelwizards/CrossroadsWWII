@@ -9,7 +9,7 @@ export const living=s=>s.members.filter(a=>a.alive!==false);
 export function readiness(s){
  const active=living(s).length,fraction=active/s.members.length;
  const leaderLost=s.members[0].alive===false;
- return {active,leaderId:living(s)[0]?.id??null,morale:clamp(.2+.8*fraction-.5*s.suppression-(leaderLost?.1:0))};
+ return {active,leaderId:living(s)[0]?.id??null,morale:clamp(.2+.8*fraction-.5*s.suppression-(leaderLost?.1:0)-(s.behavior?.fatigue??0)*.12-(1-(s.behavior?.cohesion??1))*.15)};
 }
 export const movementReadiness=s=>s.suppression>=.6?.55:s.suppression>=.3?.8:1;
 // Proposals read a single pre-resolution frame; outcomes apply simultaneously.
@@ -24,8 +24,8 @@ export function resolveCombat({tick,seed,squads,actors,terrain,perception}){
   const contact=candidates[0];if(!contact)continue;
   const target=byId.get(contact.id);if(!target||target.side===s.side)continue;
   const cover=coverAt(target,terrain),power=(members.length/s.members.length)*r.morale*(1-.5*s.suppression);
-  const chance=.22*power*(1-cover);
-  proposals.push({tick,attacker:s.id,target:target.id,targetSquad:target.squadId,pressure:.16*power*(1-.5*cover),casualty:random(seed,hash(s.id),tick,1)<chance});
+  const chance=(s.behavior?.fatigue!==undefined?.10:.22)*power*(1-cover);
+  proposals.push({tick,attacker:s.id,target:target.id,targetSquad:target.squadId,pressure:(s.behavior?.fatigue!==undefined?.23:.16)*power*(1-.5*cover),casualty:random(seed,hash(s.id),tick,1)<chance});
  }
  const pressure=new Map(),casualties=new Set();
  for(const p of proposals){
@@ -33,7 +33,7 @@ export function resolveCombat({tick,seed,squads,actors,terrain,perception}){
   if(p.casualty)casualties.add(p.target);
  }
  for(const s of squads){
-  s.suppression=clamp(s.suppression-.045+(pressure.get(s.id)??0));
+  s.suppression=clamp(s.suppression-(s.behavior&&s.status==="regrouping"?.09:.045)+(pressure.get(s.id)??0));
   s.engaged=proposals.some(p=>p.attacker===s.id)||pressure.has(s.id);
  }
  for(const id of casualties){const a=byId.get(id);a.alive=false;a.casualtyTick=tick;}
