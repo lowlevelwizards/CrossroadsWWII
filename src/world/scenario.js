@@ -38,3 +38,5 @@ export function ruralField(seed=1939){const base=trainingField(seed);return {...
  ]};}
 
 export function generatedField(seed=1939){return {...ruralField(seed),id:"generated-district",terrain:generateDistrict(seed),hills:[{x:175,z:400,radius:125,height:17+random(seed,1,1,91)*4},{x:835,z:650,radius:125,height:17+random(seed,2,1,91)*4}]};}
+
+export function transportField(seed=1939){return {...movementField(seed),id:"transport-field",squads:[{id:"blue-1",side:"blue",x:220,z:230,count:8},{id:"blue-2",side:"blue",x:220,z:285,count:4}],vehicles:[{id:"blue-truck",type:"truck",side:"blue",x:220,z:236},{id:"blue-utility",type:"utility",side:"blue",x:220,z:291}]};}

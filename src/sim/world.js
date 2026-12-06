@@ -7,6 +7,8 @@ import {oppositionOrders} from "./opposition.js";
 import {createCommandHierarchy} from "./command.js";
 import {makeBehavior,updateBehavior,behaviorSpeed,isRecovering,behaviorSnapshot,HUMAN_PERIOD} from "./behavior.js";
 import {createElevation} from "../world/elevation.js";
+import {createVehicles} from "./vehicles.js";
+import {unitDefinition} from "../world/catalog.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -22,8 +24,9 @@ export function createWorld(scenario){
   const bounded=p=>({x:clamp(p.x,0,width),z:clamp(p.z,0,depth)});
   for(const s of scenario.squads){
     if(typeof s.id!=="string"||squads.has(s.id)||!["blue","red"].includes(s.side)||!finite(s.x)||!finite(s.z)||!Number.isInteger(s.count)||s.count<1||s.count>32)throw new Error("Invalid squad");
+    const type=unitDefinition(s.type??"infantry","infantry");
     const slots=formationSlots(s.count),pad=formationClearance(slots);
-    const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[],suppression:0,engaged:false,orderFormation:null,orderTick:null,behavior:scenario.humanBehavior===true?makeBehavior():null};
+    const squad={id:s.id,side:s.side,type:type.id,vehicleId:null,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[],suppression:0,engaged:false,orderFormation:null,orderTick:null,behavior:scenario.humanBehavior===true?makeBehavior():null};
     if(solid.some(r=>inside(squad,r,pad)))throw new Error("Formation spawns in blocked terrain");
     for(let i=0;i<s.count;i++){
       const a={id:s.id+"/"+i,squadId:s.id,side:s.side,alive:true,casualtyTick:null,...bounded(slotPoint(squad,slots[i],0))};
@@ -31,6 +34,8 @@ export function createWorld(scenario){
     }
     squads.set(s.id,squad);
   }
+  if(scenario.vehicles?.length&&(scenario.combat||scenario.perception||scenario.objectives||scenario.opposition))throw Error("Vehicles currently supported in transport lab only");
+  const vehicles=createVehicles(scenario.vehicles??[],{width,depth,solid,localSpeed,squads});
   const hierarchy=createCommandHierarchy(scenario.formations??[],squads);
   grid.rebuild(actors);
   const staggered=scenario.perceptionMode==="staggered"||(scenario.perceptionMode!=="synchronized"&&actors.length>=STAGGER_THRESHOLD);
@@ -106,19 +111,23 @@ export function createWorld(scenario){
       s.target=null;s.status="arrived";s.phase="idle";
     }
   }
-  const snapshot=()=>({hills:elevation?.spec()??[],formations:hierarchy.snapshot(),battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s),...behaviorSnapshot(s,tick)}))});
+  const snapshot=()=>({vehicles:vehicles.snapshot(),hills:elevation?.spec()??[],formations:hierarchy.snapshot(),battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick,...(scenario.vehicles?.length?{vehicleId:squads.get(squadId).vehicleId}:{})})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,type:s.type,vehicleId:s.vehicleId,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s),...behaviorSnapshot(s,tick)}))});
   return {
     command(c){
       if(objectives?.ended)return false;
+      if(["vehicle-move","board","disembark"].includes(c?.type)){
+        if(!vehicles.has(c.vehicleId)||(c.type==="vehicle-move"?(!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth):!squads.has(c.squadId)))return false;
+        queue.push(c.type==="vehicle-move"?{type:c.type,vehicleId:c.vehicleId,x:c.x,z:c.z}:{type:c.type,vehicleId:c.vehicleId,squadId:c.squadId});return true;
+      }
       if(c?.type==="regroup"){
-        if(!squads.has(c.squadId)||squads.get(c.squadId).status==="incapacitated")return false;
+        if(!squads.has(c.squadId)||["incapacitated","embarked"].includes(squads.get(c.squadId).status))return false;
         queue.push({type:"regroup",squadId:c.squadId});return true;
       }
       if(c?.type==="formation-move"){
         if(!hierarchy.has(c.formationId)||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
         queue.push({type:c.type,formationId:c.formationId,x:c.x,z:c.z});return true;
       }
-      if(c?.type!=="move"||!squads.has(c.squadId)||squads.get(c.squadId).status==="incapacitated"||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
+      if(c?.type!=="move"||!squads.has(c.squadId)||["incapacitated","embarked"].includes(squads.get(c.squadId).status)||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
       queue.push({type:"move",squadId:c.squadId,x:c.x,z:c.z});return true;
     },
     step(){
@@ -129,10 +138,11 @@ export function createWorld(scenario){
       }
       const orders=queue.splice(0);
       for(const input of orders){
+        if(["vehicle-move","board","disembark"].includes(input.type)){const reason=vehicles.command(input);events.push({tick,...input,accepted:reason===null,reason});continue;}
         const delegated=input.type==="formation-move"?hierarchy.delegate(input.formationId,input.x,input.z,width,depth,tick):[input];
         if(input.type==="formation-move")events.push({tick,...input});
         for(const c of delegated){
-        const s=squads.get(c.squadId);if(s.status==="incapacitated")continue;
+        const s=squads.get(c.squadId);if(["incapacitated","embarked"].includes(s.status))continue;
         if(c.type==="regroup"){
           s.target=null;s.route=[];s.status="regrouping";s.phase="idle";s.reason=null;s.orderFormation=null;s.orderTick=tick;
           if(s.behavior)s.behavior.pauseUntil=0;
@@ -148,7 +158,8 @@ export function createWorld(scenario){
       }
       const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(combatEnabled?actors.filter(a=>a.alive):actors):null;
       for(const s of squads.values())run(s,traffic);
-      grid.rebuild(combatEnabled?actors.filter(a=>a.alive):actors);
+      vehicles.step();
+      grid.rebuild(actors.filter(a=>(!combatEnabled||a.alive)&&!squads.get(a.squadId).vehicleId));
       if(perception&&(staggered||tick%OBSERVATION_PERIOD===0))perception.sample(tick,actors,grid);
       if(combatEnabled&&tick%COMBAT_PERIOD===0){
         combatEvents.push(...resolveCombat({tick,seed,squads:[...squads.values()],actors,terrain,perception,elevation}));
