@@ -29,6 +29,9 @@ for(const v of roster.vehicles){
  const b=document.createElement("button");b.textContent=v.label;b.dataset.id=v.id;b.setAttribute("aria-pressed","false");b.onclick=()=>select(v.id);vehiclePanel.append(b);
  }
  vehiclePanel.hidden=roster.vehicles.length===0;transportActions.hidden=vehiclePanel.hidden;
+ groupPanel.hidden=roster.formations.length===0;
+ document.querySelector("#scenario-guide").textContent=vehiclePanel.hidden?"Occupy and hold marked objectives. First side to 90 points wins.":"Select infantry to board or disembark. Select a vehicle to move it.";
+ document.querySelector("#transport-lab").textContent=vehiclePanel.hidden?"Transport lab":"Return to battle";
 }
 rebuildRoster();
 pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Resume":"Pause";};
@@ -47,14 +50,14 @@ document.querySelector("#regroup").onclick=()=>{
  for(const id of ids)world.command({type:"regroup",squadId:id});
 };
 document.querySelector("#board").onclick=()=>{
- const s=world.snapshotFor("blue"),q=s.squads.find(q=>q.id===selected);if(!q||q.vehicleId){status.textContent="Select a squad on foot first.";return;}
+ const s=world.snapshotFor("blue"),q=s.squads.find(q=>q.id===selected);if(!q||q.vehicleId){transportFeedback="Select a squad on foot first.";status.textContent=transportFeedback;return;}
  const v=s.vehicles.filter(v=>v.seats-v.passengerCount>=q.active&&v.status!=="moving").sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0];
- if(!v){status.textContent="No available transport.";return;}
+ if(!v){transportFeedback="No available transport.";status.textContent=transportFeedback;return;}
  world.command({type:"board",vehicleId:v.id,squadId:q.id});transportPending={squadId:q.id,vehicleId:v.id,type:"board",tick:s.tick};
 };
 document.querySelector("#disembark").onclick=()=>{
  const s=world.snapshotFor("blue"),q=s.squads.find(q=>q.id===selected);
- if(!q?.vehicleId){status.textContent="Select an embarked squad first.";return;}
+ if(!q?.vehicleId){transportFeedback="Select an embarked squad first.";status.textContent=transportFeedback;return;}
  world.command({type:"disembark",vehicleId:q.vehicleId,squadId:q.id});transportPending={squadId:q.id,vehicleId:q.vehicleId,type:"disembark",tick:s.tick};
 };
 let transportPending=null,transportFeedback="";
@@ -107,6 +110,7 @@ function frame(t){
   const event=world.history().findLast(e=>e.type===transportPending.type&&e.squadId===transportPending.squadId&&e.vehicleId===transportPending.vehicleId&&e.tick>transportPending.tick);
   if(event){transportFeedback=event.accepted?(event.type==="board"?"Boarded":"Disembarked"):"Transport: "+event.reason;transportPending=null;}
  }
+ if(!transportActions.hidden){document.querySelector("#board").disabled=!q||!!q.vehicleId||!!transportPending;document.querySelector("#disembark").disabled=!q?.vehicleId||!!transportPending;}
  if(vehicle){const next=vehicle.label+" · "+vehicle.status+" · "+vehicle.passengerCount+"/"+vehicle.seats+" passengers · "+vehicle.crew.length+" crew"+(vehicle.reason?" · "+vehicle.reason:"");if(status.textContent!==next)status.textContent=next;}
 
  if(g&&!s.battle?.result){const c=g.order?.counts;const next=g.label+" · "+g.active+" active"+(c?" · "+c.arrived+" arrived / "+c.moving+" moving / "+c.blocked+" blocked / "+c.overridden+" overridden / "+c.incapacitated+" lost":" · choose destination");if(status.textContent!==next)status.textContent=next;}
@@ -119,7 +123,7 @@ function frame(t){
   battlePanel.dataset.result=result?.winner??"";
   if(result&&status.textContent!=="Encounter complete. Reset to play again.")status.textContent="Encounter complete. Reset to play again.";
  }
- if(!s.battle){battlePanel.textContent="Transport lab · no combat";battlePanel.dataset.result="";}
+ if(!s.battle){if(battlePanel.textContent!=="Transport lab · no combat")battlePanel.textContent="Transport lab · no combat";battlePanel.dataset.result="";}
  stats.textContent=s.actors.filter(a=>a.alive).length+" active · "+s.contacts.filter(c=>c.visible).length+" contacts · "+s.seconds.toFixed(1)+" s · "+timing.dropped.toFixed(2)+" s dropped";
  requestAnimationFrame(frame);
 }

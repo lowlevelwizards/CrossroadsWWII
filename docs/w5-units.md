@@ -3,3 +3,5 @@ W5a immutable fictional archetype registry; stable infantry type and vehicle/cre
 
 ## Transport lab UI
 Separate opt-in non-combat scenario with two infantry squads and two transport archetypes. Select vehicle then map destination; select nearby infantry and Board nearest or Disembark. Mounted squads are omitted from ground figures/traffic and use explicit embarked status. Map markers remain selectable at all scales; native 3D uses chunky fictional truck and carrier silhouettes. Browser test exercises boarding and disembarking at desktop/compact viewport. Default battle unchanged. Not a complete combined-arms release.
+
+Closeout checks: failed boarding is atomic, moving disembark is rejected, capacity and range are checked, blocked exit retains roster, transport controls are hidden outside lab, and original battle retains prior spatial update path. No new production merge until final gate.

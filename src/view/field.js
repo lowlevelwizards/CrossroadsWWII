@@ -103,6 +103,7 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
  for(const m of formationMarkers(s,view,selected)){
   if(m.x<-25||m.y<-25||m.x>view.width+25||m.y>view.height+25)continue;
   ctx.save();ctx.translate(m.x,m.y);ctx.fillStyle="#365d7b";ctx.strokeStyle=m.selected?"#fff":"#223948";ctx.lineWidth=m.selected?2:1;
+  if(close&&m.vehicle){ctx.fillStyle="#365d7b";ctx.font="bold 11px system-ui";ctx.textAlign="center";ctx.fillText(m.label,0,-Math.max(18,view.scale*2));if(m.selected){ctx.strokeStyle="#fff";ctx.strokeRect(-15,-8,30,16);}ctx.restore();continue;}
   ctx.fillRect(-13,-8,26,16);ctx.strokeRect(-13,-8,26,16);
   ctx.strokeStyle="#e3e9df";if(m.vehicle){ctx.strokeRect(-8,-4,16,8);ctx.fillStyle="#e3e9df";ctx.fillRect(-7,4,4,2);ctx.fillRect(3,4,4,2);}else{line(ctx,[{x:-9,y:-5},{x:9,y:5}],"#e3e9df",1);line(ctx,[{x:-9,y:5},{x:9,y:-5}],"#e3e9df",1);}
   ctx.textAlign="center";ctx.font="bold 10px system-ui";ctx.fillStyle="#26342a";ctx.fillText(m.label,0,-12);ctx.fillText(String(m.active),0,20);

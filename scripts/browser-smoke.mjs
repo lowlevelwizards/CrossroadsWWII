@@ -72,6 +72,9 @@ try{
   await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Disembarked"));
   await page.getByRole("button",{name:"Transport truck",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("0/8 passengers"));
+  await page.getByRole("button",{name:"Return to battle",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#field-name").textContent==="Rural encounter");
+  assert.equal(await page.locator("#transport-actions").isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({viewport:label,webgl:gl,groupCommand:"passed",regroup:"passed",fallbackMap:"passed",pageErrors:errors.length}));
   await page.close();

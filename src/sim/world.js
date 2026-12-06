@@ -159,7 +159,7 @@ export function createWorld(scenario){
       const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(scenario.vehicles?.length?actors.filter(a=>a.alive&&!squads.get(a.squadId).vehicleId):combatEnabled?actors.filter(a=>a.alive):actors):null;
       for(const s of squads.values())run(s,traffic);
       vehicles.step();
-      grid.rebuild(actors.filter(a=>(!combatEnabled||a.alive)&&!squads.get(a.squadId).vehicleId));
+      grid.rebuild(scenario.vehicles?.length?actors.filter(a=>a.alive&&!squads.get(a.squadId).vehicleId):combatEnabled?actors.filter(a=>a.alive):actors);
       if(perception&&(staggered||tick%OBSERVATION_PERIOD===0))perception.sample(tick,actors,grid);
       if(combatEnabled&&tick%COMBAT_PERIOD===0){
         combatEvents.push(...resolveCombat({tick,seed,squads:[...squads.values()],actors,terrain,perception,elevation}));

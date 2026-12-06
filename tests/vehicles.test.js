@@ -30,3 +30,27 @@ test("enemy transport private state is redacted and snapshots detached",()=>{
  const w=createWorld(fixture());const p=w.snapshotFor("blue");assert.equal(p.vehicles.length,1);p.vehicles[0].crew[0].id="bad";assert.notEqual(w.snapshotFor("blue").vehicles[0].crew[0].id,"bad");
  w.command({type:"board",vehicleId:"r",squadId:"b"});w.step();assert.equal(w.history().at(-1).reason,"invalid-passenger");
 });
+
+test("boarding failure is atomic when outside range, over capacity or moving",()=>{
+ const f=fixture();f.squads.push({id:"other",side:"blue",x:35,z:36,count:4});
+ const w=createWorld(f);
+ w.command({type:"board",vehicleId:"r",squadId:"b"});w.step();assert.equal(w.history().at(-1).reason,"invalid-passenger");
+ w.command({type:"board",vehicleId:"v",squadId:"b"});w.step();
+ w.command({type:"board",vehicleId:"v",squadId:"other"});w.step();assert.equal(w.history().at(-1).reason,"capacity");
+ w.command({type:"vehicle-move",vehicleId:"v",x:50,z:100});w.step();
+ w.command({type:"disembark",vehicleId:"v",squadId:"b"});w.step();assert.equal(w.history().at(-1).reason,"vehicle-moving");
+ assert.equal(w.snapshot().vehicles[0].passengerCount,8);
+ const far=createWorld({...fixture(),squads:[{id:"b",side:"blue",x:150,z:150,count:8}]});
+ far.command({type:"board",vehicleId:"v",squadId:"b"});far.step();assert.equal(far.history().at(-1).reason,"not-in-boarding-area");assert.equal(far.snapshot().vehicles[0].passengerCount,0);
+});
+test("blocked disembark leaves the roster aboard",()=>{
+ const w=createWorld({schemaVersion:1,width:25,depth:25,squads:[{id:"b",side:"blue",x:12.5,z:12.5,count:8}],vehicles:[{id:"v",type:"truck",side:"blue",x:12.5,z:12.5}],terrain:[]});
+ // After loading, move to a corner at the legal vehicle boundary. A narrow
+ // map alone is not enough to block all exits; this fixture uses a small box.
+ w.command({type:"board",vehicleId:"v",squadId:"b"});w.step();
+ assert.equal(w.snapshot().squads[0].status,"embarked");
+ const f={schemaVersion:1,width:20,depth:20,squads:[{id:"b",side:"blue",x:10,z:10,count:8}],vehicles:[{id:"v",type:"truck",side:"blue",x:10,z:10}]};
+ const narrow=createWorld(f);narrow.command({type:"board",vehicleId:"v",squadId:"b"});narrow.step();
+ narrow.command({type:"disembark",vehicleId:"v",squadId:"b"});narrow.step();
+ assert.equal(narrow.history().at(-1).reason,"no-clear-disembark");assert.equal(narrow.snapshot().vehicles[0].passengerCount,8);
+});
