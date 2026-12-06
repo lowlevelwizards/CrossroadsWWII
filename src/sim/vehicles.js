@@ -20,7 +20,7 @@ export function createVehicles(defs,{width,depth,solid,localSpeed,squads,logisti
   const type=unitDefinition(d.type,"vehicle"),pad=Math.hypot(type.width,type.length)/2+.2;
   const energy=d.energy??1,condition=d.condition??1,unavailable=d.crewUnavailable??[];
   if(![energy,condition].every(n=>finite(n)&&n>=0&&n<=1)||!Array.isArray(unavailable)||unavailable.some(i=>!Number.isInteger(i)||i<0||i>=type.crew))throw Error("Invalid vehicle readiness");
-  const v={energy,condition,id:d.id,side:d.side,type,x:d.x,z:d.z,heading:d.heading??0,pad,status:"idle",reason:null,target:null,route:[],speed:0,passengers:new Set(),crew:Array.from({length:type.crew},(_,i)=>({id:d.id+"/crew/"+i,role:i?"crew":"driver",available:!unavailable.includes(i)}))};
+  const v={energy,condition,cargo:{energy:0,parts:0},id:d.id,side:d.side,type,x:d.x,z:d.z,heading:d.heading??0,pad,status:"idle",reason:null,target:null,route:[],speed:0,passengers:new Set(),crew:Array.from({length:type.crew},(_,i)=>({id:d.id+"/crew/"+i,role:i?"crew":"driver",available:!unavailable.includes(i)}))};
   if(!valid(v,pad)||occupied(v,v,v,pad))throw Error("Vehicle spawns in blocked terrain");
   vehicles.set(v.id,v);
  }
@@ -28,7 +28,7 @@ export function createVehicles(defs,{width,depth,solid,localSpeed,squads,logisti
  function sync(v){for(const id of v.passengers){const s=squads.get(id);s.x=v.x;s.z=v.z;s.heading=v.heading;for(const a of s.members)if(a.alive){a.x=v.x;a.z=v.z;}}}
  function command(c){
   const v=vehicles.get(c.vehicleId);if(!v)return "unknown-vehicle";
-  if(c.type==="service")return logistics?.service(v,c.depotId)??(logistics?null:"logistics-disabled");
+  if(["service","load-supplies","unload-supplies"].includes(c.type))return logistics?logistics.command(v,c.depotId,c.type):"logistics-disabled";
   if(c.type==="vehicle-move"){
    const failure=!v.crew[0].available?"no-driver":v.condition<=0?"condition-depleted":logistics&&v.energy<=1e-9?"energy-depleted":null;
    if(failure){stop(v,"disabled",failure);return failure;}
@@ -82,5 +82,5 @@ export function createVehicles(defs,{width,depth,solid,localSpeed,squads,logisti
    if(travel===d){v.route.shift();v.speed=0;if(!v.route.length)stop(v,"arrived");}
   }
  }
- return {has:id=>vehicles.has(id),command,step,snapshot:()=>[...vehicles.values()].map(v=>({id:v.id,side:v.side,type:v.type.id,label:v.type.label,x:v.x,z:v.z,heading:v.heading,width:v.type.width,length:v.type.length,height:v.type.height,energy:v.energy,condition:v.condition,seats:v.type.seats,crew:v.crew.map(c=>({...c})),passengerIds:[...v.passengers],passengerCount:[...v.passengers].reduce((n,id)=>n+squads.get(id).members.filter(a=>a.alive).length,0),speed:v.speed,status:v.status,reason:v.reason,target:v.target&&{...v.target},route:v.route.map(p=>({...p}))}))};
+ return {has:id=>vehicles.has(id),command,step,snapshot:()=>[...vehicles.values()].map(v=>({id:v.id,side:v.side,type:v.type.id,label:v.type.label,x:v.x,z:v.z,heading:v.heading,width:v.type.width,length:v.type.length,height:v.type.height,energy:v.energy,condition:v.condition,cargo:{...v.cargo},cargoCapacity:v.type.cargoCapacity,seats:v.type.seats,crew:v.crew.map(c=>({...c})),passengerIds:[...v.passengers],passengerCount:[...v.passengers].reduce((n,id)=>n+squads.get(id).members.filter(a=>a.alive).length,0),speed:v.speed,status:v.status,reason:v.reason,target:v.target&&{...v.target},route:v.route.map(p=>({...p}))}))};
 }

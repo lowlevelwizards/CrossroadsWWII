@@ -11,3 +11,6 @@ Authored normalized condition and energy in [0,1]; persistent crew availability,
 
 ## Logistics lab UI
 Separate opt-in scenario with low-energy/condition vehicles and two finite stock depots. Visible depot rings and stock readout; selected vehicle condition, available crew, remaining energy and service result. Explicit Service vehicle action; no stock creation or driver restoration. Browser smoke tests replenishment and return-to-battle. Existing transport lab and rural encounter remain separate.
+
+## W5e supply shuttle
+Cargo has a separate abstract capacity from passenger seats; load splits available energy and parts, using spare capacity, and unload transfers all stock to the depot. Both commands require a stationary vehicle within a same-side depot area, are atomic and recorded, and conserve depot+cargo stock. Transport does not replenish the vehicle from cargo directly. Tests include actual movement between two depots, capacity, rejection, detached snapshot and conservation. UI exposes load/unload and capacity; no historical cargo/load engineering, convoy tactics or combat logistics.

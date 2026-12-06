@@ -29,3 +29,17 @@ test("crew availability is persistent and disabled vehicle cannot accept motion"
  const c=w.snapshot().vehicles[0].crew;assert.equal(c[0].available,false);
  w.command({type:"vehicle-move",vehicleId:"v",x:100,z:40});w.step();assert.equal(w.history().at(-1).reason,"no-driver");assert.deepEqual(w.snapshot().vehicles[0].crew,c);
 });
+
+test("a depot shuttle conserves cargo, rejects excess and transfers resources only at destination",()=>{
+ const f=fixture();f.vehicles[0].energy=1;f.vehicles[0].condition=1;f.depots=[{id:"a",side:"blue",x:30,z:40,radius:12,energy:.6,parts:.6},{id:"b",side:"blue",x:100,z:40,radius:12,energy:0,parts:0}];
+ const w=createWorld(f);
+ const total=s=>s.depots.reduce((n,d)=>n+d.energy+d.parts,0)+s.vehicles.reduce((n,v)=>n+v.cargo.energy+v.cargo.parts,0);
+ w.command({type:"load-supplies",vehicleId:"v",depotId:"a"});w.step();let s=w.snapshot();
+ assert.ok(Math.abs(s.vehicles[0].cargo.energy+s.vehicles[0].cargo.parts-.8)<1e-9);assert.ok(Math.abs(total(s)-1.2)<1e-9);
+ w.command({type:"load-supplies",vehicleId:"v",depotId:"a"});w.step();assert.equal(w.history().at(-1).reason,"cargo-full");
+ w.command({type:"unload-supplies",vehicleId:"v",depotId:"b"});w.step();assert.equal(w.history().at(-1).reason,"outside-service-area");
+ w.command({type:"vehicle-move",vehicleId:"v",x:100,z:40});for(let i=0;i<500;i++)w.step();assert.equal(w.snapshot().vehicles[0].status,"arrived");
+ w.command({type:"unload-supplies",vehicleId:"v",depotId:"b"});w.step();s=w.snapshot();
+ assert.deepEqual(s.vehicles[0].cargo,{energy:0,parts:0});assert.ok(Math.abs(s.depots[1].energy-.4)<1e-9);assert.ok(Math.abs(s.depots[1].parts-.4)<1e-9);assert.ok(Math.abs(total(s)-1.2)<1e-9);
+ s.vehicles[0].cargo.energy=9;assert.equal(w.snapshot().vehicles[0].cargo.energy,0);
+});

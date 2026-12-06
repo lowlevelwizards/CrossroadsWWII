@@ -81,6 +81,10 @@ try{
   await page.getByRole("button",{name:"Service vehicle",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("energy 100%")&&document.querySelector("#status").textContent.includes("condition 100%"));
   assert.ok((await page.locator("#depots").textContent()).includes("energy 85"));
+  await page.getByRole("button",{name:"Load supplies",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("cargo 80/80"));
+  await page.getByRole("button",{name:"Unload supplies",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("cargo 0/80")&&document.querySelector("#status").textContent.includes("Cargo unloaded"));
   await page.getByRole("button",{name:"Focus",exact:true}).click();
   await page.screenshot({path:"artifacts/browser/"+label+"-logistics.png",fullPage:true});
   await page.getByRole("button",{name:"Return to battle",exact:true}).click();

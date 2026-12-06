@@ -64,13 +64,16 @@ document.querySelector("#disembark").onclick=()=>{
  if(!q?.vehicleId){transportFeedback="Select an embarked squad first.";status.textContent=transportFeedback;return;}
  world.command({type:"disembark",vehicleId:q.vehicleId,squadId:q.id});transportPending={squadId:q.id,vehicleId:q.vehicleId,type:"disembark",tick:s.tick};
 };
-document.querySelector("#service").onclick=()=>{
+function depotAction(type){
  const s=world.snapshotFor("blue"),v=s.vehicles.find(v=>v.id===selected);
  if(!v)return;
  const d=s.depots.filter(d=>Math.hypot(v.x-d.x,v.z-d.z)<=d.radius).sort((a,b)=>Math.hypot(v.x-a.x,v.z-a.z)-Math.hypot(v.x-b.x,v.z-b.z))[0];
  if(!d){transportFeedback="Outside service area";return;}
- if(world.command({type:"service",vehicleId:v.id,depotId:d.id}))transportPending={vehicleId:v.id,type:"service",depotId:d.id,tick:s.tick};
-};
+ if(world.command({type,vehicleId:v.id,depotId:d.id}))transportPending={vehicleId:v.id,type,depotId:d.id,tick:s.tick};
+}
+document.querySelector("#service").onclick=()=>depotAction("service");
+document.querySelector("#load-supplies").onclick=()=>depotAction("load-supplies");
+document.querySelector("#unload-supplies").onclick=()=>depotAction("unload-supplies");
 let transportPending=null,transportFeedback="";
 function viewport(){
  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
@@ -119,15 +122,18 @@ function frame(t){
  const q=s.squads.find(q=>q.id===selected),g=s.formations.find(g=>g.id===selected),vehicle=s.vehicles.find(v=>v.id===selected);
  if(transportPending&&s.tick>transportPending.tick){
   const event=world.history().findLast(e=>e.type===transportPending.type&&e.squadId===transportPending.squadId&&e.depotId===transportPending.depotId&&e.vehicleId===transportPending.vehicleId&&e.tick>transportPending.tick);
-  if(event){transportFeedback=event.accepted?(event.type==="board"?"Boarded":event.type==="service"?"Serviced":"Disembarked"):(event.type==="service"?"Service: ":"Transport: ")+event.reason;transportPending=null;}
+  if(event){transportFeedback=event.accepted?(event.type==="board"?"Boarded":event.type==="service"?"Serviced":event.type==="load-supplies"?"Cargo loaded":event.type==="unload-supplies"?"Cargo unloaded":"Disembarked"):(event.type==="service"?"Service: ":"Transport: ")+event.reason;transportPending=null;}
  }
  if(!transportActions.hidden){document.querySelector("#board").disabled=!q||!!q.vehicleId||!!transportPending;document.querySelector("#disembark").disabled=!q?.vehicleId||!!transportPending;}
  if(!serviceActions.hidden){
-  document.querySelector("#service").disabled=!vehicle||vehicle.status==="moving"||!!transportPending;
+  const busy=!vehicle||vehicle.status==="moving"||!!transportPending;
+  document.querySelector("#service").disabled=busy;
+  document.querySelector("#load-supplies").disabled=busy||vehicle.cargo.energy+vehicle.cargo.parts>=vehicle.cargoCapacity-1e-9;
+  document.querySelector("#unload-supplies").disabled=busy||vehicle.cargo.energy+vehicle.cargo.parts<=1e-9;
   const summary=s.depots.map(d=>(d.id==="blue-base"?"Base":"Forward depot")+" · energy "+Math.round(d.energy*100)+" · parts "+Math.round(d.parts*100)).join(" | ");
   if(depotPanel.textContent!==summary)depotPanel.textContent=summary;
  }
- if(vehicle){const next=vehicle.label+" · "+vehicle.status+" · "+vehicle.passengerCount+"/"+vehicle.seats+" passengers · "+vehicle.crew.filter(c=>c.available).length+"/"+vehicle.crew.length+" crew"+(s.depots.length?" · energy "+Math.round(vehicle.energy*100)+"% · condition "+Math.round(vehicle.condition*100)+"%":"")+(vehicle.reason?" · "+vehicle.reason:"")+(transportFeedback?" · "+transportFeedback:"");if(status.textContent!==next)status.textContent=next;}
+ if(vehicle){const next=vehicle.label+" · "+vehicle.status+" · "+vehicle.passengerCount+"/"+vehicle.seats+" passengers · "+vehicle.crew.filter(c=>c.available).length+"/"+vehicle.crew.length+" crew"+(s.depots.length?" · energy "+Math.round(vehicle.energy*100)+"% · condition "+Math.round(vehicle.condition*100)+"% · cargo "+Math.round((vehicle.cargo.energy+vehicle.cargo.parts)*100)+"/"+Math.round(vehicle.cargoCapacity*100):"")+(vehicle.reason?" · "+vehicle.reason:"")+(transportFeedback?" · "+transportFeedback:"");if(status.textContent!==next)status.textContent=next;}
 
  if(g&&!s.battle?.result){const c=g.order?.counts;const next=g.label+" · "+g.active+" active"+(c?" · "+c.arrived+" arrived / "+c.moving+" moving / "+c.blocked+" blocked / "+c.overridden+" overridden / "+c.incapacitated+" lost":" · choose destination");if(status.textContent!==next)status.textContent=next;}
  if(q&&!s.battle?.result){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"% · cohesion "+Math.round(q.cohesion*100)+"% · fatigue "+Math.round(q.fatigue*100)+"%"+(q.recovering?" · recovering":"")+(q.vehicleId?" · aboard "+q.vehicleId:"")+(transportFeedback?" · "+transportFeedback:"");if(status.textContent!==next)status.textContent=next;}
