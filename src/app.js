@@ -1,5 +1,6 @@
 import {createClock} from "./core/clock.js";
 import {ruralField,generatedField} from "./world/scenario.js";
+import {createElevation} from "./world/elevation.js";
 import {createWorld} from "./sim/world.js";
 import {cameraProjection,panCenter} from "./view/camera.js";
 import {createWebGLView} from "./view/webgl.js";
@@ -8,7 +9,7 @@ const canvas=document.querySelector("#map"),ctx=canvas.getContext("2d"),stats=do
 const glCanvas=document.querySelector("#scene3d"),viewNote=document.querySelector("#view-note");
 let glView=null,glUnavailable=false;
 const clock=createClock(),battlePanel=document.querySelector("#battle");
-let scenario=ruralField(),world=createWorld(scenario),selected=null,speed=1,paused=false,last=null,ended=false;
+let scenario=ruralField(),elevation=null,world=createWorld(scenario),selected=null,speed=1,paused=false,last=null,ended=false;
 let center={x:500,z:500},zoom=1,mode="map",gesture=null;
 const pause=document.querySelector("#pause"),speedButton=document.querySelector("#speed"),viewButton=document.querySelector("#view");
 const groupPanel=document.querySelector("#formations");
@@ -26,7 +27,7 @@ const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
 document.querySelector("#focus").onclick=()=>{const s=world.snapshotFor("blue"),q=[...s.squads,...s.formations].find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
-function resetEncounter(){world=createWorld(scenario);glView?.reset();clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a formation.";document.querySelector("#field-name").textContent=scenario.id==="generated-district"?"Generated district · "+scenario.seed:"Rural encounter";}
+function resetEncounter(){elevation=createElevation(scenario.width,scenario.depth,scenario.hills??[]);world=createWorld(scenario);glView?.reset();clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of [...squadPanel.children,...groupPanel.children])b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a formation.";document.querySelector("#field-name").textContent=scenario.id==="generated-district"?"Generated district · "+scenario.seed:"Rural encounter";}
 document.querySelector("#reset").onclick=resetEncounter;
 document.querySelector("#new-field").onclick=()=>{scenario=generatedField(scenario.seed+1);resetEncounter();};
 document.querySelector("#regroup").onclick=()=>{
@@ -37,7 +38,7 @@ function viewport(){
  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
  if(!width||!height)return null;
  const w=Math.round(width*dpr),h=Math.round(height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
- return {dpr,projection:cameraProjection({width,height,worldWidth:1000,worldDepth:1000,center,zoom,mode})};
+ return {dpr,projection:cameraProjection({width,height,worldWidth:1000,worldDepth:1000,center,zoom,mode,elevation})};
 }
 function issueAt(e){
  const v=viewport();if(!v)return;

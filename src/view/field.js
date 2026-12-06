@@ -1,3 +1,4 @@
+import {surfaceTriangles} from "./surface.js";
 // Diagnostic orthographic software projection. No physics or movement ownership.
 // All coordinates are meters except minimum screen-space icon sizes.
 function path(ctx,points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));}
@@ -12,8 +13,15 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
  const kind=r=>r.kind??(r.id==="pond"?"water":"structure");
  const colors={field:"#b4ae79",woodland:"#687d53",orchard:"#81915e",road:"#c6b99a",open:"#9ea581",water:"#78979a",wall:"#777563",structure:"#aa9274"};
  const patches=s.terrain.filter(r=>["open","field","woodland","orchard","road","water"].includes(kind(r))).sort((a,b)=>Number(kind(a)==="road")-Number(kind(b)==="road"));
+ if(!overlayOnly&&view.elevation){
+  for(const t of surfaceTriangles(view.elevation,s.terrain)){
+   const vertices=t.vertices.map(v=>p(v[0],v[2]));
+   if(vertices.every(v=>v.x<0)||vertices.every(v=>v.y<0)||vertices.every(v=>v.x>view.width)||vertices.every(v=>v.y>view.height))continue;
+   const color="rgb("+t.color.map(c=>Math.round(Math.min(1,c*t.shade)*255)).join(",")+")";poly(ctx,vertices,color);
+  }
+ }
  if(!overlayOnly)for(const r of patches){
-  poly(ctx,quad(r.x,r.z,r.width,r.depth),colors[kind(r)]);
+  if(!view.elevation)poly(ctx,quad(r.x,r.z,r.width,r.depth),colors[kind(r)]);
   if(kind(r)==="woodland"||kind(r)==="orchard"){
    const spacing=kind(r)==="woodland"?14:20;
    for(let x=r.x+spacing/2;x<r.x+r.width;x+=spacing)for(let z=r.z+spacing/2;z<r.z+r.depth;z+=spacing){

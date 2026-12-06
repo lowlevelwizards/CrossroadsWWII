@@ -21,3 +21,5 @@ Browser verification (development-only): `npm install --no-save --package-lock=f
 Use **New field** to start a deterministic generated rural district with the next seed; Reset replays the current field. The original rural encounter remains the default reference fixture.
 
 `npm run bench:battle` measures a concentrated 256/1,024-individual full simulation workload with movement, perception, combat and human behavior. No rendering; compare mean and p95, not just mean. CI also checks public Pages file bytes against current main on PRs as a non-blocking release-preflight report.
+
+Generated districts now include low metric hills affecting travel speed, optical visibility, 3D ground mesh and ground picking; original regression encounter remains flat.
