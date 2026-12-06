@@ -15,7 +15,7 @@ export function trainingField(seed=1939,squadsPerSide=6){
 export function movementField(seed=1939){return {...trainingField(seed),id:"movement-field",terrain:[{id:"farm-west",x:360,z:200,width:100,depth:170},{id:"farm-east",x:580,z:590,width:120,depth:170},{id:"pond",x:440,z:430,width:100,depth:100}]};}
 
 // Fictional agricultural district. W1 fixtures remain unchanged for regressions.
-export function ruralField(seed=1939){return {...trainingField(seed),id:"rural-field",perception:true,terrain:[
+export function ruralField(seed=1939){return {...trainingField(seed),id:"rural-field",perception:true,combat:true,terrain:[
  {id:"north-fields",kind:"field",x:210,z:70,width:245,depth:110},
  {id:"south-fields",kind:"field",x:210,z:700,width:250,depth:190},
  {id:"north-woods",kind:"woodland",x:540,z:60,width:170,depth:190},

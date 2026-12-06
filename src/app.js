@@ -50,8 +50,8 @@ function frame(t){
  const timing=clock.advance(dt,paused?0:speed,()=>world.step()),s=world.snapshotFor("blue"),v=viewport();
  if(v){ctx.setTransform(v.dpr,0,0,v.dpr,0,0);drawField(ctx,v.projection,s,selected);}
  const q=s.squads.find(q=>q.id===selected);
- if(q&&q.status!=="idle"){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"");if(status.textContent!==next)status.textContent=next;}
- stats.textContent=s.actors.length+" friendly · "+s.contacts.filter(c=>c.visible).length+" contacts · "+s.seconds.toFixed(1)+" s · "+timing.dropped.toFixed(2)+" s dropped";
+ if(q&&q.status!=="idle"){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"%";if(status.textContent!==next)status.textContent=next;}
+ stats.textContent=s.actors.filter(a=>a.alive).length+" active · "+s.contacts.filter(c=>c.visible).length+" contacts · "+s.seconds.toFixed(1)+" s · "+timing.dropped.toFixed(2)+" s dropped";
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

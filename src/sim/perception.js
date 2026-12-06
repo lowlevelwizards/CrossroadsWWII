@@ -38,5 +38,5 @@ export function playerProjection(snapshot,side,contacts){
  const actors=snapshot.actors.filter(a=>a.side===side);
  const squads=snapshot.squads.filter(s=>s.side===side);
  // No opposing unit roster, order, formation anchor, future movement, or state.
- return {...snapshot,actors,squads,contacts:contacts.map(c=>({...c})),perspective:side};
+ return {...snapshot,actors,squads,contacts:contacts.map(({id,...c})=>({...c})),perspective:side};
 }

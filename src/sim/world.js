@@ -1,6 +1,7 @@
 import {trafficFrame,passingTarget} from "./traffic.js";
 import {terrainProfile,movementFactor} from "../world/terrain.js";
 import {createPerception,playerProjection,OBSERVATION_PERIOD} from "./perception.js";
+import {resolveCombat,COMBAT_PERIOD,readiness,movementReadiness,living} from "./combat.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -9,23 +10,25 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const finite=Number.isFinite, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createWorld(scenario){
   if(scenario.schemaVersion!==1||!finite(scenario.width)||!finite(scenario.depth)||scenario.width<20||scenario.depth<20||!Array.isArray(scenario.squads))throw new Error("Invalid scenario");
-  const {width,depth}=scenario,actors=[],squads=new Map(),queue=[],events=[];
+  const {width,depth}=scenario,actors=[],squads=new Map(),queue=[],events=[],combatEvents=[];
   const terrain=validateTerrain(scenario.terrain??[],width,depth),solid=terrain.filter(r=>terrainProfile(r).solid),soft=terrain.filter(r=>!terrainProfile(r).solid),grid=new SpatialGrid();
   const bounded=p=>({x:clamp(p.x,0,width),z:clamp(p.z,0,depth)});
   for(const s of scenario.squads){
     if(typeof s.id!=="string"||squads.has(s.id)||!["blue","red"].includes(s.side)||!finite(s.x)||!finite(s.z)||!Number.isInteger(s.count)||s.count<1||s.count>32)throw new Error("Invalid squad");
     const slots=formationSlots(s.count),pad=formationClearance(slots);
-    const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[]};
+    const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[],suppression:0,engaged:false};
     if(solid.some(r=>inside(squad,r,pad)))throw new Error("Formation spawns in blocked terrain");
     for(let i=0;i<s.count;i++){
-      const a={id:s.id+"/"+i,squadId:s.id,side:s.side,...bounded(slotPoint(squad,slots[i],0))};
+      const a={id:s.id+"/"+i,squadId:s.id,side:s.side,alive:true,casualtyTick:null,...bounded(slotPoint(squad,slots[i],0))};
       actors.push(a);squad.members.push(a);
     }
     squads.set(s.id,squad);
   }
   grid.rebuild(actors);
-  const perception=scenario.perception===true?createPerception(terrain):null;
+  const perception=(scenario.perception===true||scenario.combat===true)?createPerception(terrain):null;
   perception?.sample(0,actors,grid);
+  const combatEnabled=scenario.combat===true;
+  const seed=Number.isInteger(scenario.seed)?scenario.seed:1939;
   let tick=0;
   function move(p,x,z,speed,pad){
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT*movementFactor(p,soft);
@@ -39,15 +42,16 @@ export function createWorld(scenario){
   function settle(s,traffic=null){
     let settled=true;
     for(let i=0;i<s.members.length;i++){
-      const a=s.members[i],p=bounded(slotPoint(s,s.slots[i],s.heading));
+      const a=s.members[i];if(!a.alive)continue;
+      const speed=3.5*movementReadiness(s),p=bounded(slotPoint(s,s.slots[i],s.heading));
       const preference=traffic&&passingTarget(a,p,s.heading,traffic);
       let result;
       if(preference){
         const v=bounded(preference);
-        result=move(a,v.x,v.z,3.5,0.25);
-        if(result==="blocked")result=move(a,p.x,p.z,3.5,0.25);
+        result=move(a,v.x,v.z,speed,0.25);
+        if(result==="blocked")result=move(a,p.x,p.z,speed,0.25);
         else result="moving"; // reaching a temporary passing point is not slot arrival
-      }else result=move(a,p.x,p.z,3.5,0.25);
+      }else result=move(a,p.x,p.z,speed,0.25);
       if(result==="blocked"){block(s,"member-obstructed");return false;}
       if(result!=="arrived")settled=false;
     }
@@ -72,8 +76,8 @@ export function createWorld(scenario){
       const p=s.route[0];
       if(!p){s.phase="finish";return;}
       const factor=movementFactor(s,soft);
-      const slowest=s.members.reduce((f,a)=>Math.min(f,movementFactor(a,soft)),factor);
-      const result=move(s,p.x,p.z,3*slowest/factor,s.pad);
+      const slowest=living(s).reduce((f,a)=>Math.min(f,movementFactor(a,soft)),factor);
+      const result=move(s,p.x,p.z,3*movementReadiness(s)*slowest/factor,s.pad);
       if(result==="blocked"){block(s,"route-obstructed");return;}
       const roomForPassing=!solid.some(r=>inside(s,r,s.pad+2));
       if(!settle(s,result==="arrived"||!roomForPassing?null:traffic)&&s.status==="blocked")return;
@@ -92,30 +96,36 @@ export function createWorld(scenario){
       s.target=null;s.status="arrived";s.phase="idle";
     }
   }
-  const snapshot=()=>({tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z})=>({id,squadId,side,x,z})),squads:[...squads.values()].map(({id,side,x,z,heading,mode,phase,target,route,status,reason})=>({id,side,x,z,heading,mode,phase,target:target&&{...target},route:route.map(p=>({...p})),status,reason}))});
+  const snapshot=()=>({tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s)}))});
   return {
     command(c){
-      if(c?.type!=="move"||!squads.has(c.squadId)||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
+      if(c?.type!=="move"||!squads.has(c.squadId)||squads.get(c.squadId).status==="incapacitated"||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
       queue.push({type:"move",squadId:c.squadId,x:c.x,z:c.z});return true;
     },
     step(){
       tick++;
       for(const c of queue.splice(0)){
-        const s=squads.get(c.squadId);s.target={x:c.x,z:c.z};s.reason=null;
+        const s=squads.get(c.squadId);if(s.status==="incapacitated")continue;s.target={x:c.x,z:c.z};s.reason=null;
         // Superseding an order never teleports or overwrites individual positions.
         const plan=formationPlan(s,s.target,s.members.length,s.mode,solid,width,depth,planRoute,inside);
         if(plan){adopt(s,plan.mode,plan.slots,plan.pad);s.route=plan.route;s.status="moving";s.phase="reform";}
         else block(s,"no-clear-route");
         events.push({tick,...c});
       }
-      const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(actors):null;
+      const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(combatEnabled?actors.filter(a=>a.alive):actors):null;
       for(const s of squads.values())run(s,traffic);
-      grid.rebuild(actors);
+      grid.rebuild(combatEnabled?actors.filter(a=>a.alive):actors);
       if(perception&&tick%OBSERVATION_PERIOD===0)perception.sample(tick,actors,grid);
+      if(combatEnabled&&tick%COMBAT_PERIOD===0){
+        combatEvents.push(...resolveCombat({tick,seed,squads:[...squads.values()],actors,terrain,perception}));
+        for(const s of squads.values())if(!living(s).length){s.status="incapacitated";s.phase="blocked";s.reason="no-active-members";s.route=[];}
+        grid.rebuild(actors.filter(a=>a.alive));
+      }
     },
     snapshot,
     snapshotFor(side){return playerProjection(snapshot(),side,perception?.contacts(side)??[]);},
     nearby(x,z,r){return grid.within(x,z,r).map(a=>({id:a.id,squadId:a.squadId,side:a.side,x:a.x,z:a.z}));},
-    history(){return events.map(e=>({...e}));}
+    history(){return events.map(e=>({...e}));},
+    combatHistory(){return combatEvents.map(e=>({...e}));}
   };
 }

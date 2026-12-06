@@ -47,6 +47,7 @@ export function drawField(ctx,view,s,selected){
   const foot=p(a.x,a.z);if(foot.x < -30||foot.y < -40||foot.x>view.width+30||foot.y>view.height+40)continue;
   objects.push({depth:foot.y,paint(){
    const chosen=a.squadId===selected;
+   if(a.alive===false){ctx.strokeStyle="#565e50";ctx.lineWidth=1.3;line(ctx,[{x:foot.x-3,y:foot.y-3},{x:foot.x+3,y:foot.y+3}],"#565e50",1.3);line(ctx,[{x:foot.x-3,y:foot.y+3},{x:foot.x+3,y:foot.y-3}],"#565e50",1.3);return;}
    if(!close){
     ctx.beginPath();ctx.arc(foot.x,foot.y,chosen?2.8:2.1,0,Math.PI*2);ctx.fillStyle=team(a);ctx.fill();
     if(chosen){ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.stroke();}
@@ -80,7 +81,7 @@ export function drawField(ctx,view,s,selected){
   const a=p(q.x,q.z),b=p(q.x+Math.sin(q.heading)*9,q.z+Math.cos(q.heading)*9);
   if(a.x < -80||a.y < -80||a.x>view.width+80||a.y>view.height+80)continue;
   if(!close||q.id===selected){
-   line(ctx,[a,b],team(q),1.3);ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillStyle="#253429";ctx.fillText(q.id,a.x,a.y-11);
+   line(ctx,[a,b],team(q),1.3);ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillStyle="#253429";ctx.fillText(q.id+(q.suppression>=.6?" · pinned":q.engaged?" · contact":""),a.x,a.y-11);
   }
  }
 }
