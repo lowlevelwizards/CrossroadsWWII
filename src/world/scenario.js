@@ -10,3 +10,6 @@ export function trainingField(seed=1939,squadsPerSide=6){
   }
   return {schemaVersion:1,id:"training-field",seed,width:1000,depth:1000,squads};
 }
+
+// Fictional obstacle course. Geometry is physical, not merely decoration.
+export function movementField(seed=1939){return {...trainingField(seed),id:"movement-field",terrain:[{id:"farm-west",x:360,z:200,width:100,depth:170},{id:"farm-east",x:580,z:590,width:120,depth:170},{id:"pond",x:440,z:430,width:100,depth:100}]};}
