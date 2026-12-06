@@ -25,3 +25,5 @@ Use **New field** to start a deterministic generated rural district with the nex
 Generated districts now include low metric hills affecting travel speed, optical visibility, 3D ground mesh and ground picking; original regression encounter remains flat.
 
 Zoom-dependent friendly squad/platoon symbols, observed-contact clusters, selection and pressure cues share the same map hit-testing rules. Close 3D uses warm shading and cosmetic contact marks.
+
+Large populations (256+ individuals) use a deterministic four-phase observation schedule at the same per-observer cadence; the benchmark compares both observation modes.
