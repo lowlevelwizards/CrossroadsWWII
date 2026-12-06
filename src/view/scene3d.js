@@ -42,7 +42,7 @@ export function contactShadowInstances(s,view){
  if(!view||view.scale<2.2)return [];
  const rows=[];
  for(const a of s.actors){
-  if(!a.alive||a.side!==s.perspective)continue;
+  if(!a.alive||a.vehicleId||a.side!==s.perspective)continue;
   const p=view.project(a.x,a.z);if(p.x<-20||p.y<-20||p.x>view.width+20||p.y>view.height+20)continue;
   const y=view.elevation?.height(a.x,a.z)??0;
   // Grounded stylized contact mark, not a physical cast shadow.
@@ -50,10 +50,29 @@ export function contactShadowInstances(s,view){
  }
  return rows;
 }
+export function vehicleInstances(s,view){
+ if(!view?.oblique||view.scale<2.2)return [];
+ const rows=[];
+ for(const v of s.vehicles??[]){
+  if(v.side!==s.perspective)continue;
+  const p=view.project(v.x,v.z);if(p.x<-80||p.y<-80||p.x>view.width+80||p.y>view.height+80)continue;
+  const c=Math.cos(v.heading),n=Math.sin(v.heading),base=view.elevation?.height(v.x,v.z)??0;
+  const add=(x,y,z,w,h,d,color)=>rows.push(box(v.x+x*c+z*n,base+y,v.z-x*n+z*c,w,h,d,color,v.heading));
+  const w=v.width,l=v.length,h=v.height;
+  add(0,h*.25,0,w*.9,h*.22,l*.96,"4f5143");
+  add(0,h*.51,l*.26,w*.9,h*.3,l*.37,"6b765c");
+  add(0,h*.77,l*.17,w*.85,h*.24,l*.27,"596b55");
+  add(0,h*.78,l*.31,w*.70,h*.17,.12,"879991");
+  add(0,h*.48,-l*.22,w*.86,h*.3,l*.48,"7c8064");
+  if(v.type==="truck")add(0,h*.82,-l*.22,w*.93,h*.34,l*.48,"8d9075");
+  for(const side of [-1,1])for(const end of [-1,1])add(side*w*.46,h*.21,end*l*.31,w*.23,h*.4,h*.4,"3d4037");
+ }
+ return rows;
+}
 export function actorInstances(s,poses=new Map(),view=null,elevation=view?.elevation??null){
  const result=[],squads=new Map(s.squads.map(q=>[q.id,q]));
  for(const a of s.actors){
-  if(a.side!==s.perspective||a.alive===false)continue;
+  if(a.side!==s.perspective||a.alive===false||a.vehicleId)continue;
   if(view){const p=view.project(a.x,a.z);if(view.scale<2.2||p.x<-30||p.x>view.width+30||p.y<-40||p.y>view.height+40)continue;}
   const q=squads.get(a.squadId),h=q?.heading??0,c=Math.cos(h),n=Math.sin(h);
   const local=(x,y,z,w,ht,d,color)=>result.push(box(a.x+x*c+z*n,y+(elevation?.height(a.x,a.z)??0),a.z-x*n+z*c,w,ht,d,color,h));

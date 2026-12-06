@@ -156,7 +156,7 @@ export function createWorld(scenario){
         events.push({tick,...c});
         }
       }
-      const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(combatEnabled?actors.filter(a=>a.alive):actors):null;
+      const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(scenario.vehicles?.length?actors.filter(a=>a.alive&&!squads.get(a.squadId).vehicleId):combatEnabled?actors.filter(a=>a.alive):actors):null;
       for(const s of squads.values())run(s,traffic);
       vehicles.step();
       grid.rebuild(actors.filter(a=>(!combatEnabled||a.alive)&&!squads.get(a.squadId).vehicleId));

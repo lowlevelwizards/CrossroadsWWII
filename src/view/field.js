@@ -35,7 +35,7 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
  }
  if(!overlayOnly)for(let i=100;i<s.width;i+=100)line(ctx,[p(i,0),p(i,s.depth)],"#7c896d",.65);
  if(!overlayOnly)for(let i=100;i<s.depth;i+=100)line(ctx,[p(0,i),p(s.width,i)],"#7c896d",.65);
- for(const q of s.squads){
+ for(const q of [...s.squads,...(s.vehicles??[])]){
   if(!q.target)continue;
   const color=q.status==="blocked"?"#af4937":selectedIds.has(q.id)?"#fff":"#687b7b";
   line(ctx,[p(q.x,q.z),...q.route.map(r=>p(r.x,r.z))],color,selectedIds.has(q.id)?2:1);
@@ -64,6 +64,7 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
  const close=detailLevel(view)==="individual";
  const headings=new Map(s.squads.map(q=>[q.id,q.heading]));
  if(close)for(const a of s.actors){
+  if(a.vehicleId)continue;
   const foot=p(a.x,a.z);if(foot.x < -30||foot.y < -40||foot.x>view.width+30||foot.y>view.height+40)continue;
   objects.push({depth:foot.y,paint(){
    const chosen=selectedIds.has(a.squadId);
@@ -103,12 +104,13 @@ export function drawField(ctx,view,s,selected,overlayOnly=false){
   if(m.x<-25||m.y<-25||m.x>view.width+25||m.y>view.height+25)continue;
   ctx.save();ctx.translate(m.x,m.y);ctx.fillStyle="#365d7b";ctx.strokeStyle=m.selected?"#fff":"#223948";ctx.lineWidth=m.selected?2:1;
   ctx.fillRect(-13,-8,26,16);ctx.strokeRect(-13,-8,26,16);
-  ctx.strokeStyle="#e3e9df";line(ctx,[{x:-9,y:-5},{x:9,y:5}],"#e3e9df",1);line(ctx,[{x:-9,y:5},{x:9,y:-5}],"#e3e9df",1);
+  ctx.strokeStyle="#e3e9df";if(m.vehicle){ctx.strokeRect(-8,-4,16,8);ctx.fillStyle="#e3e9df";ctx.fillRect(-7,4,4,2);ctx.fillRect(3,4,4,2);}else{line(ctx,[{x:-9,y:-5},{x:9,y:5}],"#e3e9df",1);line(ctx,[{x:-9,y:5},{x:9,y:-5}],"#e3e9df",1);}
   ctx.textAlign="center";ctx.font="bold 10px system-ui";ctx.fillStyle="#26342a";ctx.fillText(m.label,0,-12);ctx.fillText(String(m.active),0,20);
   if(m.pressure>.3){ctx.fillStyle=m.pressure>.6?"#c17246":"#d6ba68";ctx.fillRect(-13,9,26*m.pressure,3);}
   ctx.restore();
  }
  if(close)for(const q of s.squads){
+  if(q.vehicleId)continue;
   const a=p(q.x,q.z),b=p(q.x+Math.sin(q.heading)*9,q.z+Math.cos(q.heading)*9);
   if(a.x < -80||a.y < -80||a.x>view.width+80||a.y>view.height+80)continue;
   if(!close||selectedIds.has(q.id)){

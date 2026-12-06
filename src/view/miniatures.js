@@ -12,7 +12,7 @@ export function createPoseSampler(){
    const elapsed=Math.max(.05,(snapshot.tick-lastTick)*.05),squads=new Map(snapshot.squads.map(q=>[q.id,q]));
    const next=new Map();
    for(const a of snapshot.actors){
-    if(!a.alive)continue;
+    if(!a.alive||a.vehicleId)continue;
     const prior=entries.get(a.id),q=squads.get(a.squadId),distance=prior?Math.hypot(a.x-prior.x,a.z-prior.z):0;
     const phase=(prior?.phase??0)+distance*2*Math.PI/1.35;
     const walking=distance>1e-5?clamp(distance/elapsed/2.2,0,1):0;
