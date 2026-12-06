@@ -16,4 +16,5 @@ jobs:
       - run: npm test
       - run: npm run bench
       - run: npm run audit:movement
+      - run: npm run audit:battle
       - run: find src scripts -name '*.js' -exec node --check {} \;

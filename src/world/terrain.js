@@ -9,7 +9,7 @@ export const TERRAIN=Object.freeze({
  water:profile(0,0,0,true),wall:profile(0,.5,Infinity,true)
 });
 export function terrainType(r){return r.kind??"structure";}
-export function terrainProfile(r){const p=TERRAIN[terrainType(r)];if(!p)throw new Error("Unknown terrain kind: "+r.kind);return p;}
+export function terrainProfile(r){const kind=terrainType(r),p=Object.hasOwn(TERRAIN,kind)?TERRAIN[kind]:null;if(!p)throw new Error("Unknown terrain kind: "+r.kind);return p;}
 export function movementFactor(point,terrain){
  let f=1;for(const r of terrain)if(inside(point,r))f=Math.min(f,terrainProfile(r).speed);
  return f;

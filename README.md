@@ -10,6 +10,7 @@ Requires Node 22+ for tests. No runtime dependencies or build step yet.
 - `npm run dev` — local static server, open http://localhost:8080.
 - `npm run bench` — headless workload measurements (not browser FPS).
 - `npm run audit:movement` — multi-squad arrival and obstacle course.
+- `npm run audit:battle` — complete encounter outcome and CPU-cost audit.
 
 See [design](docs/design.md), [architecture](docs/architecture.md), [inheritance audit](docs/inheritance.md), and [roadmap](docs/roadmap.md).
 

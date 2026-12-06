@@ -14,7 +14,7 @@ export function readiness(s){
 export const movementReadiness=s=>s.suppression>=.6?.55:s.suppression>=.3?.8:1;
 // Proposals read a single pre-resolution frame; outcomes apply simultaneously.
 export function resolveCombat({tick,seed,squads,actors,terrain,perception}){
- const byId=new Map(actors.map(a=>[a.id,a])),bySquad=new Map(squads.map(s=>[s.id,s]));
+ const byId=new Map(actors.map(a=>[a.id,a]));
  const contacts=new Map(["blue","red"].map(side=>[side,perception.contacts(side).filter(c=>c.visible)]));
  const proposals=[];
  for(const s of squads){

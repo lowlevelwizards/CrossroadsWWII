@@ -13,3 +13,6 @@ Adapt original Crossroads morale.js separation of morale and incoming pins from 
 
 ## W2e/f — first complete encounter prototype
 Three public capture zones, six uncontested one-second samples to claim, no score from empty or contested zones, first side to 90 score or force exhaustion wins. Victory freezes world advancement and rejects subsequent orders. Public zone state and score intentionally reveal objective contest signals; they do not reveal enemy coordinates or roster. Red receives simple deterministic distributed objective orders based on its own squad status and authored zones only; no adaptive tactical opposition or fog bypass. Default rural starting positions moved closer to shorten travel; W1 fixtures unchanged. New objective, terminal-state, opposition and unattended integrated tests. This is a complete loop prototype but not a verified enjoyable game; interactive desktop/mobile testing, player-win scenario audit and balancing still required.
+
+## Release closeout
+See [W2 release gate](w2-closeout.md). A dedicated encounter audit exercises scripted command inputs across three seeds and unattended defeat; records full simulation CPU cost separately from movement-only benchmarks.
