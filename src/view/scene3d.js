@@ -64,7 +64,7 @@ export function vehicleInstances(s,view){
   add(0,h*.77,l*.17,w*.85,h*.24,l*.27,"596b55");
   add(0,h*.78,l*.31,w*.70,h*.17,.12,"879991");
   add(0,h*.48,-l*.22,w*.86,h*.3,l*.48,"7c8064");
-  if(v.type==="truck")add(0,h*.82,-l*.22,w*.93,h*.34,l*.48,"8d9075");
+  if(v.type==="truck")add(0,h*.82,-l*.22,w*.93,h*.34,l*.48,v.condition<.5?"777965":"8d9075");
   for(const side of [-1,1])for(const end of [-1,1])add(side*w*.46,h*.21,end*l*.31,w*.23,h*.4,h*.4,"3d4037");
  }
  return rows;
