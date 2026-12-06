@@ -1,4 +1,4 @@
-import {actorInstances,staticInstances,clipBasis} from "./scene3d.js";
+import {actorInstances,contactShadowInstances,staticInstances,clipBasis} from "./scene3d.js";
 import {createPoseSampler} from "./miniatures.js";
 import {surfaceBuffer} from "./surface.js";
 const VS=`#version 300 es
@@ -18,7 +18,7 @@ void main(){
  vec2 xy=origin+axisX*p.x+axisY*p.y+axisZ*p.z;
  float depth=-(.55*(p.x+p.z)+.62*p.y)*depthScale;
  gl_Position=vec4(xy,depth,1.0);
- tint=color*shade;
+ tint=mix(color*shade*vec3(1.04,1.01,.93),vec3(.72,.75,.65),.06);
 }`;
 const FS=`#version 300 es
 precision mediump float;
@@ -65,11 +65,11 @@ export function createWebGLView(canvas){
   draw(view,s,dpr){
    if(gl.isContextLost())return false;
    const w=Math.round(view.width*dpr),h=Math.round(view.height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-   gl.viewport(0,0,w,h);gl.clearColor(.13,.17,.14,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.viewport(0,0,w,h);gl.clearColor(.24,.29,.25,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.useProgram(program);
    const a=clipBasis(view);gl.uniform2fv(uniforms.origin,a.origin);gl.uniform2fv(uniforms.axisX,a.x);gl.uniform2fv(uniforms.axisY,a.y);gl.uniform2fv(uniforms.axisZ,a.z);gl.uniform1f(uniforms.depthScale,1/(s.width+s.depth+100));
    const next=JSON.stringify([s.width,s.depth,s.terrain,s.hills]);if(key!==next){fixed.upload(staticInstances(s,view.elevation),gl.STATIC_DRAW);const ground=surfaceBuffer(view.elevation,s.terrain);groundCount=ground.length/7;gl.bindBuffer(gl.ARRAY_BUFFER,groundBuffer);gl.bufferData(gl.ARRAY_BUFFER,ground,gl.STATIC_DRAW);key=next;}
-   moving.upload(actorInstances(s,poses.sample(s),view),gl.DYNAMIC_DRAW);
+   moving.upload([...contactShadowInstances(s,view),...actorInstances(s,poses.sample(s),view)],gl.DYNAMIC_DRAW);
    drawGround();fixed.draw();moving.draw();
    return true;
   }

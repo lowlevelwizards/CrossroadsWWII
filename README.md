@@ -23,3 +23,5 @@ Use **New field** to start a deterministic generated rural district with the nex
 `npm run bench:battle` measures a concentrated 256/1,024-individual full simulation workload with movement, perception, combat and human behavior. No rendering; compare mean and p95, not just mean. CI also checks public Pages file bytes against current main on PRs as a non-blocking release-preflight report.
 
 Generated districts now include low metric hills affecting travel speed, optical visibility, 3D ground mesh and ground picking; original regression encounter remains flat.
+
+Zoom-dependent friendly squad/platoon symbols, observed-contact clusters, selection and pressure cues share the same map hit-testing rules. Close 3D uses warm shading and cosmetic contact marks.

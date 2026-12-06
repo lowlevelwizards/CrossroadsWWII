@@ -17,3 +17,6 @@ A validated 10m piecewise-planar metric heightfield, triangular interpolation sh
 
 ## Elevation view integration
 Native terrain triangles use the same heightfield vertices and triangle split as the simulation. Terrain color is sampled per triangle (10m resolution, not exact road boundary shading). Individual model roots and overlay markers sample the same ground elevation; camera ground picking solves the bounded-slope orthographic projection; pan uses affine flat displacement. Software map/fallback uses the same surface triangles. Buildings/trees are on reserved flat generated plots; general sloped-building foundation support is outstanding. No fake hills, shadow maps, or steep terrain routing. Browser smoke exercises the generated elevated field.
+
+## W4e/f — miniature readability and atmosphere
+Warm muted color grading and cosmetic contact marks (not true cast shadows). Three screen-scale presentation levels: individual models, squad symbols and compact platoon symbols; dispersed platoons stay split. Symbol strength, pressure and selection use own-side snapshot; contact clustering keeps current and remembered sightings distinct. Shared marker generation drives hit testing. Focus zoom respects command level. Camera has no simulation authority. No dynamic lighting, shadow maps or hardware performance acceptance.
