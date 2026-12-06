@@ -1,5 +1,6 @@
 import {trafficFrame,passingTarget} from "./traffic.js";
 import {terrainProfile,movementFactor} from "../world/terrain.js";
+import {createPerception,playerProjection,OBSERVATION_PERIOD} from "./perception.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -23,6 +24,8 @@ export function createWorld(scenario){
     squads.set(s.id,squad);
   }
   grid.rebuild(actors);
+  const perception=scenario.perception===true?createPerception(terrain):null;
+  perception?.sample(0,actors,grid);
   let tick=0;
   function move(p,x,z,speed,pad){
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT*movementFactor(p,soft);
@@ -89,6 +92,7 @@ export function createWorld(scenario){
       s.target=null;s.status="arrived";s.phase="idle";
     }
   }
+  const snapshot=()=>({tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z})=>({id,squadId,side,x,z})),squads:[...squads.values()].map(({id,side,x,z,heading,mode,phase,target,route,status,reason})=>({id,side,x,z,heading,mode,phase,target:target&&{...target},route:route.map(p=>({...p})),status,reason}))});
   return {
     command(c){
       if(c?.type!=="move"||!squads.has(c.squadId)||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
@@ -107,8 +111,10 @@ export function createWorld(scenario){
       const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(actors):null;
       for(const s of squads.values())run(s,traffic);
       grid.rebuild(actors);
+      if(perception&&tick%OBSERVATION_PERIOD===0)perception.sample(tick,actors,grid);
     },
-    snapshot(){return {tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z})=>({id,squadId,side,x,z})),squads:[...squads.values()].map(({id,side,x,z,heading,mode,phase,target,route,status,reason})=>({id,side,x,z,heading,mode,phase,target:target&&{...target},route:route.map(p=>({...p})),status,reason}))};},
+    snapshot,
+    snapshotFor(side){return playerProjection(snapshot(),side,perception?.contacts(side)??[]);},
     nearby(x,z,r){return grid.within(x,z,r).map(a=>({id:a.id,squadId:a.squadId,side:a.side,x:a.x,z:a.z}));},
     history(){return events.map(e=>({...e}));}
   };

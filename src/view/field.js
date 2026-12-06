@@ -65,6 +65,16 @@ export function drawField(ctx,view,s,selected){
    line(ctx,[chest,front],"#30362d",Math.max(1,scale*.12));
   }});
  }
+ for(const c of s.contacts??[]){
+  const a=p(c.x,c.z);
+  if(a.x<0||a.y<0||a.x>view.width||a.y>view.height)continue;
+  objects.push({depth:a.y,paint(){
+   ctx.save();ctx.globalAlpha=c.visible?1:.45;ctx.strokeStyle="#a45243";ctx.fillStyle="#a45243";ctx.lineWidth=1.2;
+   ctx.beginPath();ctx.arc(a.x,a.y,c.visible?3:4,0,Math.PI*2);
+   if(c.visible)ctx.fill();else{ctx.setLineDash([2,2]);ctx.stroke();}
+   ctx.restore();
+  }});
+ }
  objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();
  for(const q of s.squads){
   const a=p(q.x,q.z),b=p(q.x+Math.sin(q.heading)*9,q.z+Math.cos(q.heading)*9);
