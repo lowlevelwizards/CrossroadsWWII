@@ -1,4 +1,5 @@
 import {trafficFrame,passingTarget} from "./traffic.js";
+import {terrainProfile,movementFactor} from "../world/terrain.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -8,13 +9,13 @@ const finite=Number.isFinite, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createWorld(scenario){
   if(scenario.schemaVersion!==1||!finite(scenario.width)||!finite(scenario.depth)||scenario.width<20||scenario.depth<20||!Array.isArray(scenario.squads))throw new Error("Invalid scenario");
   const {width,depth}=scenario,actors=[],squads=new Map(),queue=[],events=[];
-  const terrain=validateTerrain(scenario.terrain??[],width,depth),grid=new SpatialGrid();
+  const terrain=validateTerrain(scenario.terrain??[],width,depth),solid=terrain.filter(r=>terrainProfile(r).solid),soft=terrain.filter(r=>!terrainProfile(r).solid),grid=new SpatialGrid();
   const bounded=p=>({x:clamp(p.x,0,width),z:clamp(p.z,0,depth)});
   for(const s of scenario.squads){
     if(typeof s.id!=="string"||squads.has(s.id)||!["blue","red"].includes(s.side)||!finite(s.x)||!finite(s.z)||!Number.isInteger(s.count)||s.count<1||s.count>32)throw new Error("Invalid squad");
     const slots=formationSlots(s.count),pad=formationClearance(slots);
     const squad={id:s.id,side:s.side,x:clamp(s.x,0,width),z:clamp(s.z,0,depth),heading:0,mode:"spread",phase:"idle",target:null,route:[],status:"idle",reason:null,pad,slots,members:[]};
-    if(terrain.some(r=>inside(squad,r,pad)))throw new Error("Formation spawns in blocked terrain");
+    if(solid.some(r=>inside(squad,r,pad)))throw new Error("Formation spawns in blocked terrain");
     for(let i=0;i<s.count;i++){
       const a={id:s.id+"/"+i,squadId:s.id,side:s.side,...bounded(slotPoint(squad,slots[i],0))};
       actors.push(a);squad.members.push(a);
@@ -24,10 +25,10 @@ export function createWorld(scenario){
   grid.rebuild(actors);
   let tick=0;
   function move(p,x,z,speed,pad){
-    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT;
+    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT*movementFactor(p,soft);
     if(d===0)return "arrived";
     const next=d<=travel?{x,z}:{x:p.x+dx/d*travel,z:p.z+dz/d*travel};
-    if(terrain.some(r=>intersects(p,next,r,pad)))return "blocked";
+    if(solid.some(r=>intersects(p,next,r,pad)))return "blocked";
     p.x=next.x;p.z=next.z;return d<=travel?"arrived":"moving";
   }
   function block(s,reason){s.status="blocked";s.phase="blocked";s.reason=reason;s.route=[];}
@@ -67,9 +68,11 @@ export function createWorld(scenario){
     if(s.phase==="travel"){
       const p=s.route[0];
       if(!p){s.phase="finish";return;}
-      const result=move(s,p.x,p.z,3,s.pad);
+      const factor=movementFactor(s,soft);
+      const slowest=s.members.reduce((f,a)=>Math.min(f,movementFactor(a,soft)),factor);
+      const result=move(s,p.x,p.z,3*slowest/factor,s.pad);
       if(result==="blocked"){block(s,"route-obstructed");return;}
-      const roomForPassing=!terrain.some(r=>inside(s,r,s.pad+2));
+      const roomForPassing=!solid.some(r=>inside(s,r,s.pad+2));
       if(!settle(s,result==="arrived"||!roomForPassing?null:traffic)&&s.status==="blocked")return;
       if(result==="arrived"){s.route.shift();s.phase="reform";}
       return;
@@ -79,7 +82,7 @@ export function createWorld(scenario){
       // Regain spread only where all headings and the transition envelope fit.
       if(s.mode==="compact"){
         const slots=formationSlots(s.members.length),pad=formationClearance(slots);
-        if(!terrain.some(r=>inside(s,r,Math.max(pad,s.pad)))&&s.x>=pad&&s.z>=pad&&s.x<=width-pad&&s.z<=depth-pad){
+        if(!solid.some(r=>inside(s,r,Math.max(pad,s.pad)))&&s.x>=pad&&s.z>=pad&&s.x<=width-pad&&s.z<=depth-pad){
           adopt(s,"spread",slots,pad);s.phase="reform";return;
         }
       }
@@ -96,7 +99,7 @@ export function createWorld(scenario){
       for(const c of queue.splice(0)){
         const s=squads.get(c.squadId);s.target={x:c.x,z:c.z};s.reason=null;
         // Superseding an order never teleports or overwrites individual positions.
-        const plan=formationPlan(s,s.target,s.members.length,s.mode,terrain,width,depth,planRoute,inside);
+        const plan=formationPlan(s,s.target,s.members.length,s.mode,solid,width,depth,planRoute,inside);
         if(plan){adopt(s,plan.mode,plan.slots,plan.pad);s.route=plan.route;s.status="moving";s.phase="reform";}
         else block(s,"no-clear-route");
         events.push({tick,...c});

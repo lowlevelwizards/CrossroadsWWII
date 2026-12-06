@@ -13,3 +13,17 @@ export function trainingField(seed=1939,squadsPerSide=6){
 
 // Fictional obstacle course. Geometry is physical, not merely decoration.
 export function movementField(seed=1939){return {...trainingField(seed),id:"movement-field",terrain:[{id:"farm-west",x:360,z:200,width:100,depth:170},{id:"farm-east",x:580,z:590,width:120,depth:170},{id:"pond",x:440,z:430,width:100,depth:100}]};}
+
+// Fictional agricultural district. W1 fixtures remain unchanged for regressions.
+export function ruralField(seed=1939){return {...trainingField(seed),id:"rural-field",terrain:[
+ {id:"north-fields",kind:"field",x:210,z:70,width:245,depth:110},
+ {id:"south-fields",kind:"field",x:210,z:700,width:250,depth:190},
+ {id:"north-woods",kind:"woodland",x:540,z:60,width:170,depth:190},
+ {id:"south-woods",kind:"woodland",x:620,z:730,width:150,depth:160},
+ {id:"orchard",kind:"orchard",x:310,z:340,width:115,depth:100},
+ {id:"west-road",kind:"road",x:0,z:480,width:1000,depth:18},
+ {id:"north-road",kind:"road",x:490,z:0,width:18,depth:1000},
+ {id:"farm-west",kind:"structure",x:400,z:390,width:32,depth:24},
+ {id:"farm-east",kind:"structure",x:560,z:550,width:40,depth:25},
+ {id:"pond",kind:"water",x:690,z:360,width:70,depth:100}
+ ]};}

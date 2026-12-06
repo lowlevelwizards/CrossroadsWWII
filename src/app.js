@@ -1,11 +1,11 @@
 import {createClock} from "./core/clock.js";
-import {movementField} from "./world/scenario.js";
+import {ruralField} from "./world/scenario.js";
 import {createWorld} from "./sim/world.js";
 import {cameraProjection,panCenter} from "./view/camera.js";
 import {drawField} from "./view/field.js";
 const canvas=document.querySelector("#map"),ctx=canvas.getContext("2d"),stats=document.querySelector("#stats"),status=document.querySelector("#status"),squadPanel=document.querySelector("#squads");
 const clock=createClock();
-let world=createWorld(movementField()),selected=null,speed=1,paused=false,last=null;
+let world=createWorld(ruralField()),selected=null,speed=1,paused=false,last=null;
 let center={x:500,z:500},zoom=1,mode="map",gesture=null;
 const pause=document.querySelector("#pause"),speedButton=document.querySelector("#speed"),viewButton=document.querySelector("#view");
 function select(id){selected=id;for(const b of squadPanel.children)b.setAttribute("aria-pressed",String(b.dataset.id===id));status.textContent=id+" selected. Choose a destination.";}
@@ -19,7 +19,7 @@ const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
 document.querySelector("#focus").onclick=()=>{const q=world.snapshot().squads.find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
-document.querySelector("#reset").onclick=()=>{world=createWorld(movementField());clock.reset();last=null;selected=null;paused=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of squadPanel.children)b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
+document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());clock.reset();last=null;selected=null;paused=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of squadPanel.children)b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
 function viewport(){
  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
  if(!width||!height)return null;

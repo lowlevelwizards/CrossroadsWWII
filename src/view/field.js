@@ -8,6 +8,18 @@ export function drawField(ctx,view,s,selected){
  const p=(x,z,h)=>view.project(x,z,h),quad=(x,z,w,d,h=0)=>[p(x,z,h),p(x+w,z,h),p(x+w,z+d,h),p(x,z+d,h)];
  ctx.clearRect(0,0,view.width,view.height);
  poly(ctx,quad(0,0,s.width,s.depth),"#9ea581");
+ const kind=r=>r.kind??(r.id==="pond"?"water":"structure");
+ const colors={field:"#b4ae79",woodland:"#687d53",orchard:"#81915e",road:"#c6b99a",open:"#9ea581",water:"#78979a",wall:"#777563",structure:"#aa9274"};
+ const patches=s.terrain.filter(r=>["open","field","woodland","orchard","road","water"].includes(kind(r))).sort((a,b)=>Number(kind(a)==="road")-Number(kind(b)==="road"));
+ for(const r of patches){
+  poly(ctx,quad(r.x,r.z,r.width,r.depth),colors[kind(r)]);
+  if(kind(r)==="woodland"||kind(r)==="orchard"){
+   const spacing=kind(r)==="woodland"?14:20;
+   for(let x=r.x+spacing/2;x<r.x+r.width;x+=spacing)for(let z=r.z+spacing/2;z<r.z+r.depth;z+=spacing){
+    const c=p(x,z);ctx.fillStyle="#465e40";ctx.beginPath();ctx.arc(c.x,c.y,Math.max(1,Math.min(5,view.scale*3)),0,Math.PI*2);ctx.fill();
+   }
+  }
+ }
  for(let i=100;i<s.width;i+=100)line(ctx,[p(i,0),p(i,s.depth)],"#7c896d",.65);
  for(let i=100;i<s.depth;i+=100)line(ctx,[p(0,i),p(s.width,i)],"#7c896d",.65);
  for(const q of s.squads){
@@ -18,9 +30,10 @@ export function drawField(ctx,view,s,selected){
  }
  const objects=[];
  for(const r of s.terrain){
-  const water=r.id==="pond",h=view.oblique&&!water?5:0;
+  if(patches.includes(r))continue;
+  const h=view.oblique?5:0;
   const floor=quad(r.x,r.z,r.width,r.depth),top=quad(r.x,r.z,r.width,r.depth,h);
-  if(!h){poly(ctx,floor,water?"#78979a":"#777563");continue;}
+  if(!h){poly(ctx,floor,colors[kind(r)]??"#777563");continue;}
   // Approximate depth ordering for a deliberately simple software renderer.
   objects.push({depth:Math.max(...floor.map(v=>v.y)),paint(){
    poly(ctx,[floor[1],floor[2],top[2],top[1]],"#7d7360");

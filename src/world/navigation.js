@@ -17,7 +17,7 @@ export function validateTerrain(items,width,depth){
   const ids=new Set();
   return items.map(r=>{
     if(!r||typeof r.id!=="string"||ids.has(r.id)||![r.x,r.z,r.width,r.depth].every(Number.isFinite)||r.width<=0||r.depth<=0||r.x<0||r.z<0||r.x+r.width>width||r.z+r.depth>depth)throw new Error("Invalid terrain rectangle");
-    ids.add(r.id);return {id:r.id,x:r.x,z:r.z,width:r.width,depth:r.depth};
+    ids.add(r.id);return {id:r.id,x:r.x,z:r.z,width:r.width,depth:r.depth,...(r.kind!==undefined?{kind:r.kind}:{})};
   });
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
