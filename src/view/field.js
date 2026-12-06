@@ -1,0 +1,63 @@
+// Diagnostic orthographic software projection. No physics or movement ownership.
+// All coordinates are meters except minimum screen-space icon sizes.
+function path(ctx,points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));}
+function poly(ctx,points,color){path(ctx,points);ctx.closePath();ctx.fillStyle=color;ctx.fill();}
+function line(ctx,points,color,width=1){path(ctx,points);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
+const team=a=>a.side==="blue"?"#365d7b":"#99584a";
+export function drawField(ctx,view,s,selected){
+ const p=(x,z,h)=>view.project(x,z,h),quad=(x,z,w,d,h=0)=>[p(x,z,h),p(x+w,z,h),p(x+w,z+d,h),p(x,z+d,h)];
+ ctx.clearRect(0,0,view.width,view.height);
+ poly(ctx,quad(0,0,s.width,s.depth),"#9ea581");
+ for(let i=100;i<s.width;i+=100)line(ctx,[p(i,0),p(i,s.depth)],"#7c896d",.65);
+ for(let i=100;i<s.depth;i+=100)line(ctx,[p(0,i),p(s.width,i)],"#7c896d",.65);
+ for(const q of s.squads){
+  if(!q.target)continue;
+  const color=q.status==="blocked"?"#af4937":q.id===selected?"#fff":"#687b7b";
+  line(ctx,[p(q.x,q.z),...q.route.map(r=>p(r.x,r.z))],color,q.id===selected?2:1);
+  const t=p(q.target.x,q.target.z);ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.strokeRect(t.x-5,t.y-5,10,10);
+ }
+ const objects=[];
+ for(const r of s.terrain){
+  const water=r.id==="pond",h=view.oblique&&!water?5:0;
+  const floor=quad(r.x,r.z,r.width,r.depth),top=quad(r.x,r.z,r.width,r.depth,h);
+  if(!h){poly(ctx,floor,water?"#78979a":"#777563");continue;}
+  // Approximate depth ordering for a deliberately simple software renderer.
+  objects.push({depth:Math.max(...floor.map(v=>v.y)),paint(){
+   poly(ctx,[floor[1],floor[2],top[2],top[1]],"#7d7360");
+   poly(ctx,[floor[2],floor[3],top[3],top[2]],"#91816d");
+   poly(ctx,top,"#aa9274");line(ctx,[top[0],top[1],top[2],top[3],top[0]],"#756a58",1);
+  }});
+ }
+ const close=view.oblique&&view.scale>=2.2;
+ const headings=new Map(s.squads.map(q=>[q.id,q.heading]));
+ for(const a of s.actors){
+  const foot=p(a.x,a.z);if(foot.x < -30||foot.y < -40||foot.x>view.width+30||foot.y>view.height+40)continue;
+  objects.push({depth:foot.y,paint(){
+   const chosen=a.squadId===selected;
+   if(!close){
+    ctx.beginPath();ctx.arc(foot.x,foot.y,chosen?2.8:2.1,0,Math.PI*2);ctx.fillStyle=team(a);ctx.fill();
+    if(chosen){ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.stroke();}
+    return;
+   }
+   const scale=view.scale,bodyW=Math.max(3,scale*.65),headW=Math.max(3,scale*.5);
+   ctx.fillStyle="#27342b44";ctx.beginPath();ctx.ellipse(foot.x+1,foot.y+1,bodyW*.8,bodyW*.33,0,0,Math.PI*2);ctx.fill();
+   if(chosen){ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(foot.x,foot.y,bodyW,bodyW*.48,0,0,Math.PI*2);ctx.stroke();}
+   const chest=p(a.x,a.z,1.02),head=p(a.x,a.z,1.65);
+   // Chunky stylized body/helmet; exact physical footprint stays simulation-owned.
+   ctx.fillStyle="#4a4e3c";ctx.fillRect(foot.x-bodyW*.36,chest.y,bodyW*.72,Math.max(2,foot.y-chest.y));
+   ctx.fillStyle=a.side==="blue"?"#65765a":"#81735e";ctx.fillRect(chest.x-bodyW/2,chest.y-bodyW*.65,bodyW,bodyW*.85);
+   ctx.fillStyle=team(a);ctx.fillRect(chest.x-bodyW/2,chest.y-bodyW*.5,bodyW,.8);
+   ctx.fillStyle="#424e3b";ctx.beginPath();ctx.arc(head.x,head.y,headW*.56,0,Math.PI*2);ctx.fill();
+   const h=headings.get(a.squadId)??0;const front=p(a.x+Math.sin(h)*.95,a.z+Math.cos(h)*.95,1.05);
+   line(ctx,[chest,front],"#30362d",Math.max(1,scale*.12));
+  }});
+ }
+ objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();
+ for(const q of s.squads){
+  const a=p(q.x,q.z),b=p(q.x+Math.sin(q.heading)*9,q.z+Math.cos(q.heading)*9);
+  if(a.x < -80||a.y < -80||a.x>view.width+80||a.y>view.height+80)continue;
+  if(!close||q.id===selected){
+   line(ctx,[a,b],team(q),1.3);ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillStyle="#253429";ctx.fillText(q.id,a.x,a.y-11);
+  }
+ }
+}

@@ -69,7 +69,8 @@ export function createWorld(scenario){
       if(!p){s.phase="finish";return;}
       const result=move(s,p.x,p.z,3,s.pad);
       if(result==="blocked"){block(s,"route-obstructed");return;}
-      if(!settle(s,result==="arrived"?null:traffic)&&s.status==="blocked")return;
+      const roomForPassing=!terrain.some(r=>inside(s,r,s.pad+2));
+      if(!settle(s,result==="arrived"||!roomForPassing?null:traffic)&&s.status==="blocked")return;
       if(result==="arrived"){s.route.shift();s.phase="reform";}
       return;
     }
