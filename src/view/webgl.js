@@ -1,5 +1,6 @@
 import {actorInstances,staticInstances,clipBasis} from "./scene3d.js";
 import {createPoseSampler} from "./miniatures.js";
+import {surfaceBuffer} from "./surface.js";
 const VS=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 vertex;
@@ -52,6 +53,10 @@ export function createWebGLView(canvas){
   return {upload(rows,usage){const data=new Float32Array(rows.flat());count=rows.length;gl.bindBuffer(gl.ARRAY_BUFFER,instances);gl.bufferData(gl.ARRAY_BUFFER,data,usage);},draw(){if(count){gl.bindVertexArray(vao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,count);}}};
  }
  const fixed=batch(),moving=batch();
+ const groundVao=gl.createVertexArray(),groundBuffer=gl.createBuffer();let groundCount=0;
+ gl.bindVertexArray(groundVao);gl.bindBuffer(gl.ARRAY_BUFFER,groundBuffer);
+ for(const [i,n,o] of [[0,3,0],[1,1,12],[4,3,16]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,28,o);}
+ function drawGround(){if(!groundCount)return;gl.bindVertexArray(groundVao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib1f(5,0);gl.drawArrays(gl.TRIANGLES,0,groundCount);}
  const uniforms=Object.fromEntries(["origin","axisX","axisY","axisZ","depthScale"].map(k=>[k,gl.getUniformLocation(program,k)]));
  let key=null;const poses=createPoseSampler();
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
@@ -63,9 +68,9 @@ export function createWebGLView(canvas){
    gl.viewport(0,0,w,h);gl.clearColor(.13,.17,.14,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.useProgram(program);
    const a=clipBasis(view);gl.uniform2fv(uniforms.origin,a.origin);gl.uniform2fv(uniforms.axisX,a.x);gl.uniform2fv(uniforms.axisY,a.y);gl.uniform2fv(uniforms.axisZ,a.z);gl.uniform1f(uniforms.depthScale,1/(s.width+s.depth+100));
-   const next=JSON.stringify([s.width,s.depth,s.terrain]);if(key!==next){fixed.upload(staticInstances(s),gl.STATIC_DRAW);key=next;}
+   const next=JSON.stringify([s.width,s.depth,s.terrain,s.hills]);if(key!==next){fixed.upload(staticInstances(s,view.elevation),gl.STATIC_DRAW);const ground=surfaceBuffer(view.elevation,s.terrain);groundCount=ground.length/7;gl.bindBuffer(gl.ARRAY_BUFFER,groundBuffer);gl.bufferData(gl.ARRAY_BUFFER,ground,gl.STATIC_DRAW);key=next;}
    moving.upload(actorInstances(s,poses.sample(s),view),gl.DYNAMIC_DRAW);
-   fixed.draw();moving.draw();
+   drawGround();fixed.draw();moving.draw();
    return true;
   }
  };

@@ -6,6 +6,7 @@ import {createObjectives,OBJECTIVE_PERIOD} from "./objectives.js";
 import {oppositionOrders} from "./opposition.js";
 import {createCommandHierarchy} from "./command.js";
 import {makeBehavior,updateBehavior,behaviorSpeed,isRecovering,behaviorSnapshot,HUMAN_PERIOD} from "./behavior.js";
+import {createElevation} from "../world/elevation.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -16,6 +17,8 @@ export function createWorld(scenario){
   if(scenario.schemaVersion!==1||!finite(scenario.width)||!finite(scenario.depth)||scenario.width<20||scenario.depth<20||!Array.isArray(scenario.squads))throw new Error("Invalid scenario");
   const {width,depth}=scenario,actors=[],squads=new Map(),queue=[],events=[],combatEvents=[];
   const terrain=validateTerrain(scenario.terrain??[],width,depth),solid=terrain.filter(r=>terrainProfile(r).solid),soft=terrain.filter(r=>!terrainProfile(r).solid),grid=new SpatialGrid();
+  const elevation=createElevation(width,depth,scenario.hills??[]);
+  const localSpeed=(p,to)=>movementFactor(p,soft)*(elevation?.speed(p,to)??1);
   const bounded=p=>({x:clamp(p.x,0,width),z:clamp(p.z,0,depth)});
   for(const s of scenario.squads){
     if(typeof s.id!=="string"||squads.has(s.id)||!["blue","red"].includes(s.side)||!finite(s.x)||!finite(s.z)||!Number.isInteger(s.count)||s.count<1||s.count>32)throw new Error("Invalid squad");
@@ -30,14 +33,14 @@ export function createWorld(scenario){
   }
   const hierarchy=createCommandHierarchy(scenario.formations??[],squads);
   grid.rebuild(actors);
-  const perception=(scenario.perception===true||scenario.combat===true)?createPerception(terrain):null;
+  const perception=(scenario.perception===true||scenario.combat===true)?createPerception(terrain,250,elevation):null;
   perception?.sample(0,actors,grid);
   const combatEnabled=scenario.combat===true;
   const seed=Number.isInteger(scenario.seed)?scenario.seed:1939;
   const objectives=scenario.objectives?createObjectives(scenario.objectives,width,depth,scenario.scoreTarget):null;
   let tick=0;
   function move(p,x,z,speed,pad){
-    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT*movementFactor(p,soft);
+    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT*localSpeed(p,{x,z});
     if(d===0)return "arrived";
     const next=d<=travel?{x,z}:{x:p.x+dx/d*travel,z:p.z+dz/d*travel};
     if(solid.some(r=>intersects(p,next,r,pad)))return "blocked";
@@ -81,8 +84,8 @@ export function createWorld(scenario){
     if(s.phase==="travel"){
       const p=s.route[0];
       if(!p){s.phase="finish";return;}
-      const factor=movementFactor(s,soft);
-      const slowest=living(s).reduce((f,a)=>Math.min(f,movementFactor(a,soft)),factor);
+      const factor=localSpeed(s,p);
+      const slowest=living(s).reduce((f,a)=>Math.min(f,localSpeed(a,{x:a.x+p.x-s.x,z:a.z+p.z-s.z})),factor);
       const result=move(s,p.x,p.z,3*movementReadiness(s)*behaviorSpeed(s)*slowest/factor,s.pad);
       if(result==="blocked"){block(s,"route-obstructed");return;}
       const roomForPassing=!solid.some(r=>inside(s,r,s.pad+2));
@@ -102,7 +105,7 @@ export function createWorld(scenario){
       s.target=null;s.status="arrived";s.phase="idle";
     }
   }
-  const snapshot=()=>({formations:hierarchy.snapshot(),battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s),...behaviorSnapshot(s,tick)}))});
+  const snapshot=()=>({hills:elevation?.spec()??[],formations:hierarchy.snapshot(),battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s),...behaviorSnapshot(s,tick)}))});
   return {
     command(c){
       if(objectives?.ended)return false;
@@ -147,7 +150,7 @@ export function createWorld(scenario){
       grid.rebuild(combatEnabled?actors.filter(a=>a.alive):actors);
       if(perception&&tick%OBSERVATION_PERIOD===0)perception.sample(tick,actors,grid);
       if(combatEnabled&&tick%COMBAT_PERIOD===0){
-        combatEvents.push(...resolveCombat({tick,seed,squads:[...squads.values()],actors,terrain,perception}));
+        combatEvents.push(...resolveCombat({tick,seed,squads:[...squads.values()],actors,terrain,perception,elevation}));
         for(const s of squads.values())if(!living(s).length){s.status="incapacitated";s.phase="blocked";s.reason="no-active-members";s.route=[];}
         grid.rebuild(actors.filter(a=>a.alive));
       }

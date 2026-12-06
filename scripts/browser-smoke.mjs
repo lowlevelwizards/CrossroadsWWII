@@ -51,6 +51,11 @@ try{
   await page.waitForFunction(()=>document.querySelector("#field-name").textContent==="Generated district · 1940");
   await page.getByRole("button",{name:"Reset",exact:true}).click();
   assert.equal(await page.locator("#field-name").textContent(),"Generated district · 1940");
+  await page.getByRole("button",{name:"Miniature view",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#view-note").textContent==="3D · WebGL2");
+  await delay(200);
+  assert.equal(await page.locator("#scene3d").evaluate(c=>c.getContext("webgl2").getError()),0);
+  await page.screenshot({path:"artifacts/browser/"+label+"-elevation.png",fullPage:true});
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({viewport:label,webgl:gl,groupCommand:"passed",regroup:"passed",fallbackMap:"passed",pageErrors:errors.length}));
   await page.close();
