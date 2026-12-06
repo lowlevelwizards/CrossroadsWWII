@@ -7,3 +7,6 @@ Optional humanBehavior scenario policy (enabled in rural encounter, isolated leg
 
 ## W3c — native 3D foundation spike
 Dependency-free WebGL2 instanced cube meshes, depth testing, face shading, metric world coordinates, shared affine camera, static terrain and chunky soldier primitives. Map and software oblique fallback retained; existing 2D tactical overlay consumes the same redacted snapshot. Enemy contacts remain sampled markers, not invented enemy poses. No final models, shadows, elevation, rigging, animation, production GPU profiling or browser acceptance. CPU tests cover projection parity, data disclosure and terrain geometry; shader execution must be verified in a real browser. Visual primitives are not a direct port of old assets.
+
+## W3 closeout — browser verification
+Extend the single CI workflow with pinned development-only Playwright and headless Chromium/SwiftShader. Validate company/platoon command UI through an actual browser, real WebGL2 initialization/draw without GL error, camera focus, map switching, regroup override and compact viewport layout. Upload screenshots as CI artifacts. This is not Safari/iPhone or hardware GPU acceptance. No browser package shipped to production.
