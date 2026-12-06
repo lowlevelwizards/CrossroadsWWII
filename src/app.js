@@ -4,8 +4,8 @@ import {createWorld} from "./sim/world.js";
 import {cameraProjection,panCenter} from "./view/camera.js";
 import {drawField} from "./view/field.js";
 const canvas=document.querySelector("#map"),ctx=canvas.getContext("2d"),stats=document.querySelector("#stats"),status=document.querySelector("#status"),squadPanel=document.querySelector("#squads");
-const clock=createClock();
-let world=createWorld(ruralField()),selected=null,speed=1,paused=false,last=null;
+const clock=createClock(),battlePanel=document.querySelector("#battle");
+let world=createWorld(ruralField()),selected=null,speed=1,paused=false,last=null,ended=false;
 let center={x:500,z:500},zoom=1,mode="map",gesture=null;
 const pause=document.querySelector("#pause"),speedButton=document.querySelector("#speed"),viewButton=document.querySelector("#view");
 function select(id){selected=id;for(const b of squadPanel.children)b.setAttribute("aria-pressed",String(b.dataset.id===id));status.textContent=id+" selected. Choose a destination.";}
@@ -19,7 +19,7 @@ const clampZoom=v=>Math.max(1,Math.min(40,v));
 document.querySelector("#zoom-in").onclick=()=>{zoom=clampZoom(zoom*1.6);};
 document.querySelector("#zoom-out").onclick=()=>{zoom=clampZoom(zoom/1.6);if(zoom===1)center={x:500,z:500};};
 document.querySelector("#focus").onclick=()=>{const q=world.snapshotFor("blue").squads.find(q=>q.id===selected);if(q){center={x:q.x,z:q.z};zoom=20;}else{center={x:500,z:500};zoom=1;}};
-document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());clock.reset();last=null;selected=null;paused=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of squadPanel.children)b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
+document.querySelector("#reset").onclick=()=>{world=createWorld(ruralField());clock.reset();last=null;selected=null;paused=false;ended=false;speed=1;center={x:500,z:500};zoom=1;pause.textContent="Pause";speedButton.textContent="1×";for(const b of squadPanel.children)b.setAttribute("aria-pressed","false");status.textContent="Reset. Select a squad.";};
 function viewport(){
  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
  if(!width||!height)return null;
@@ -47,10 +47,18 @@ canvas.onpointercancel=canvas.onlostpointercapture=()=>{gesture=null;};
 canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=clampZoom(zoom*(e.deltaY<0?1.2:1/1.2));if(zoom===1)center={x:500,z:500};},{passive:false});
 function frame(t){
  const dt=last===null?0:(t-last)/1000;last=t;
- const timing=clock.advance(dt,paused?0:speed,()=>world.step()),s=world.snapshotFor("blue"),v=viewport();
+ const timing=clock.advance(dt,paused||ended?0:speed,()=>world.step()),s=world.snapshotFor("blue"),v=viewport();
  if(v){ctx.setTransform(v.dpr,0,0,v.dpr,0,0);drawField(ctx,v.projection,s,selected);}
  const q=s.squads.find(q=>q.id===selected);
- if(q&&q.status!=="idle"){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"%";if(status.textContent!==next)status.textContent=next;}
+ if(q){const next=q.id+" · "+q.status+" · "+q.mode+(q.status==="moving"?" / "+q.phase:"")+(q.reason?" ("+q.reason+")":"")+" · "+q.active+" active · morale "+Math.round(q.morale*100)+"% · pressure "+Math.round(q.suppression*100)+"%";if(status.textContent!==next)status.textContent=next;}
+ if(s.battle){
+  const b=s.battle,result=b.result;ended=Boolean(result);
+  const label=result?(result.winner==="draw"?"Draw":result.winner==="blue"?"Victory":"Defeat")+" · "+(result.reason==="objective-score"?"Objective score":"Force exhausted"):
+    "Blue "+b.scores.blue+" / "+b.scoreTarget+" · Red "+b.scores.red+" / "+b.scoreTarget;
+  if(battlePanel.textContent!==label)battlePanel.textContent=label;
+  battlePanel.dataset.result=result?.winner??"";
+  if(result)status.textContent="Encounter complete. Reset to play again.";
+ }
  stats.textContent=s.actors.filter(a=>a.alive).length+" active · "+s.contacts.filter(c=>c.visible).length+" contacts · "+s.seconds.toFixed(1)+" s · "+timing.dropped.toFixed(2)+" s dropped";
  requestAnimationFrame(frame);
 }

@@ -28,6 +28,13 @@ export function drawField(ctx,view,s,selected){
   line(ctx,[p(q.x,q.z),...q.route.map(r=>p(r.x,r.z))],color,q.id===selected?2:1);
   const t=p(q.target.x,q.target.z);ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.strokeRect(t.x-5,t.y-5,10,10);
  }
+ for(const z of s.battle?.zones??[]){
+  const c=p(z.x,z.z),rim=Array.from({length:33},(_,i)=>p(z.x+Math.cos(i*Math.PI/16)*z.radius,z.z+Math.sin(i*Math.PI/16)*z.radius));
+  const color=z.contested?"#e4be6c":z.owner==="blue"?"#365d7b":z.owner==="red"?"#99584a":"#eae4c9";
+  ctx.save();ctx.globalAlpha=.16;poly(ctx,rim,color);ctx.restore();line(ctx,rim,color,2);
+  ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#26342a";ctx.fillText(z.label,c.x,c.y-5);
+  if(z.claimant){ctx.fillStyle=color;ctx.fillRect(c.x-18,c.y+3,36*z.progress/6,3);}
+ }
  const objects=[];
  for(const r of s.terrain){
   if(patches.includes(r))continue;

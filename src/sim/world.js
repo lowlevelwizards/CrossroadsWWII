@@ -2,6 +2,8 @@ import {trafficFrame,passingTarget} from "./traffic.js";
 import {terrainProfile,movementFactor} from "../world/terrain.js";
 import {createPerception,playerProjection,OBSERVATION_PERIOD} from "./perception.js";
 import {resolveCombat,COMBAT_PERIOD,readiness,movementReadiness,living} from "./combat.js";
+import {createObjectives,OBJECTIVE_PERIOD} from "./objectives.js";
+import {oppositionOrders} from "./opposition.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -29,6 +31,7 @@ export function createWorld(scenario){
   perception?.sample(0,actors,grid);
   const combatEnabled=scenario.combat===true;
   const seed=Number.isInteger(scenario.seed)?scenario.seed:1939;
+  const objectives=scenario.objectives?createObjectives(scenario.objectives,width,depth,scenario.scoreTarget):null;
   let tick=0;
   function move(p,x,z,speed,pad){
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),travel=speed*DT*movementFactor(p,soft);
@@ -96,14 +99,18 @@ export function createWorld(scenario){
       s.target=null;s.status="arrived";s.phase="idle";
     }
   }
-  const snapshot=()=>({tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s)}))});
+  const snapshot=()=>({battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s)}))});
   return {
     command(c){
-      if(c?.type!=="move"||!squads.has(c.squadId)||squads.get(c.squadId).status==="incapacitated"||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
+      if(objectives?.ended||c?.type!=="move"||!squads.has(c.squadId)||squads.get(c.squadId).status==="incapacitated"||!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth)return false;
       queue.push({type:"move",squadId:c.squadId,x:c.x,z:c.z});return true;
     },
     step(){
+      if(objectives?.ended)return;
       tick++;
+      if(scenario.opposition===true&&objectives){
+        queue.push(...oppositionOrders(tick,[...squads.values()].filter(s=>s.side==="red"),objectives.snapshot().zones));
+      }
       for(const c of queue.splice(0)){
         const s=squads.get(c.squadId);if(s.status==="incapacitated")continue;s.target={x:c.x,z:c.z};s.reason=null;
         // Superseding an order never teleports or overwrites individual positions.
@@ -121,6 +128,7 @@ export function createWorld(scenario){
         for(const s of squads.values())if(!living(s).length){s.status="incapacitated";s.phase="blocked";s.reason="no-active-members";s.route=[];}
         grid.rebuild(actors.filter(a=>a.alive));
       }
+      if(objectives&&tick%OBJECTIVE_PERIOD===0)objectives.update(tick,actors);
     },
     snapshot,
     snapshotFor(side){return playerProjection(snapshot(),side,perception?.contacts(side)??[]);},
