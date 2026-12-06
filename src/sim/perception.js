@@ -44,5 +44,5 @@ export function playerProjection(snapshot,side,contacts){
  if(!SIDES.includes(side))throw new Error("Unknown perspective");
  const actors=snapshot.actors.filter(a=>a.side===side);
  const squads=snapshot.squads.filter(s=>s.side===side);
- return {...snapshot,actors,squads,vehicles:(snapshot.vehicles??[]).filter(v=>v.side===side),formations:(snapshot.formations??[]).filter(g=>g.side===side),contacts:contacts.map(({id,...c})=>({...c})),perspective:side};
+ return {...snapshot,actors,squads,depots:(snapshot.depots??[]).filter(d=>d.side===side),vehicles:(snapshot.vehicles??[]).filter(v=>v.side===side),formations:(snapshot.formations??[]).filter(g=>g.side===side),contacts:contacts.map(({id,...c})=>({...c})),perspective:side};
 }

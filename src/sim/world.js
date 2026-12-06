@@ -7,6 +7,7 @@ import {oppositionOrders} from "./opposition.js";
 import {createCommandHierarchy} from "./command.js";
 import {makeBehavior,updateBehavior,behaviorSpeed,isRecovering,behaviorSnapshot,HUMAN_PERIOD} from "./behavior.js";
 import {createElevation} from "../world/elevation.js";
+import {createLogistics} from "./logistics.js";
 import {createVehicles} from "./vehicles.js";
 import {unitDefinition} from "../world/catalog.js";
 import {DT} from "../core/clock.js";
@@ -35,7 +36,8 @@ export function createWorld(scenario){
     squads.set(s.id,squad);
   }
   if(scenario.vehicles?.length&&(scenario.combat||scenario.perception||scenario.objectives||scenario.opposition))throw Error("Vehicles currently supported in transport lab only");
-  const vehicles=createVehicles(scenario.vehicles??[],{width,depth,solid,localSpeed,squads});
+  const logistics=scenario.logistics===true?createLogistics(scenario.depots??[],width,depth,solid,inside):null;
+  const vehicles=createVehicles(scenario.vehicles??[],{width,depth,solid,localSpeed,squads,logistics});
   const hierarchy=createCommandHierarchy(scenario.formations??[],squads);
   grid.rebuild(actors);
   const staggered=scenario.perceptionMode==="staggered"||(scenario.perceptionMode!=="synchronized"&&actors.length>=STAGGER_THRESHOLD);
@@ -111,13 +113,13 @@ export function createWorld(scenario){
       s.target=null;s.status="arrived";s.phase="idle";
     }
   }
-  const snapshot=()=>({vehicles:vehicles.snapshot(),hills:elevation?.spec()??[],formations:hierarchy.snapshot(),battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick,...(scenario.vehicles?.length?{vehicleId:squads.get(squadId).vehicleId}:{})})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,type:s.type,vehicleId:s.vehicleId,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s),...behaviorSnapshot(s,tick)}))});
+  const snapshot=()=>({depots:logistics?.snapshot()??[],vehicles:vehicles.snapshot(),hills:elevation?.spec()??[],formations:hierarchy.snapshot(),battle:objectives?.snapshot()??null,tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z,alive,casualtyTick})=>({id,squadId,side,x,z,alive,casualtyTick,...(scenario.vehicles?.length?{vehicleId:squads.get(squadId).vehicleId}:{})})),squads:[...squads.values()].map(s=>({id:s.id,side:s.side,type:s.type,vehicleId:s.vehicleId,x:s.x,z:s.z,heading:s.heading,mode:s.mode,phase:s.phase,target:s.target&&{...s.target},route:s.route.map(p=>({...p})),status:s.status,reason:s.reason,suppression:s.suppression,engaged:s.engaged,...readiness(s),...behaviorSnapshot(s,tick)}))});
   return {
     command(c){
       if(objectives?.ended)return false;
-      if(["vehicle-move","board","disembark"].includes(c?.type)){
-        if(!vehicles.has(c.vehicleId)||(c.type==="vehicle-move"?(!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth):!squads.has(c.squadId)))return false;
-        queue.push(c.type==="vehicle-move"?{type:c.type,vehicleId:c.vehicleId,x:c.x,z:c.z}:{type:c.type,vehicleId:c.vehicleId,squadId:c.squadId});return true;
+      if(["vehicle-move","board","disembark","service"].includes(c?.type)){
+        if(!vehicles.has(c.vehicleId)||(c.type==="vehicle-move"?(!finite(c.x)||!finite(c.z)||c.x<0||c.x>width||c.z<0||c.z>depth):c.type==="service"?!logistics?.has(c.depotId):!squads.has(c.squadId)))return false;
+        queue.push(c.type==="vehicle-move"?{type:c.type,vehicleId:c.vehicleId,x:c.x,z:c.z}:c.type==="service"?{type:c.type,vehicleId:c.vehicleId,depotId:c.depotId}:{type:c.type,vehicleId:c.vehicleId,squadId:c.squadId});return true;
       }
       if(c?.type==="regroup"){
         if(!squads.has(c.squadId)||["incapacitated","embarked"].includes(squads.get(c.squadId).status))return false;
@@ -138,7 +140,7 @@ export function createWorld(scenario){
       }
       const orders=queue.splice(0);
       for(const input of orders){
-        if(["vehicle-move","board","disembark"].includes(input.type)){const reason=vehicles.command(input);events.push({tick,...input,accepted:reason===null,reason});continue;}
+        if(["vehicle-move","board","disembark","service"].includes(input.type)){const reason=vehicles.command(input);events.push({tick,...input,accepted:reason===null,reason});continue;}
         const delegated=input.type==="formation-move"?hierarchy.delegate(input.formationId,input.x,input.z,width,depth,tick):[input];
         if(input.type==="formation-move")events.push({tick,...input});
         for(const c of delegated){
