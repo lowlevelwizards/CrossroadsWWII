@@ -1,5 +1,15 @@
 # CrossroadsWWII
 
-A browser-first, real-time WWII miniature battlefield simulation. Command formations; simulate individuals. Independent successor to Crossroads and Fieldwork3D.
+A browser-first, real-time WWII miniature battlefield simulation. Command formations; simulate individuals.
 
-W0 establishes a clean, deterministic simulation foundation. See the foundation branch and project documentation as they are introduced.
+## W0 — simulation proving ground
+A deliberately small, playable movement lab: 96 persistent individuals in 12 squads on a fictional 1 km square test field. Select a friendly squad, click/tap the map to assign a destination, pause or change simulation speed, reset to the same seed. The flat map is a diagnostic renderer, not the final miniature art direction.
+
+Requires Node 22+ for tests. No runtime dependencies or build step yet.
+- `npm test` — deterministic simulation and contract tests.
+- `npm run dev` — local static server, open http://localhost:8080.
+- `npm run bench` — headless workload measurements (not browser FPS).
+
+See [design](docs/design.md), [architecture](docs/architecture.md), [inheritance audit](docs/inheritance.md), and [roadmap](docs/roadmap.md).
+
+No combat, enemy decision-making, pathfinding around obstacles, historical scenario fidelity, 3D renderer or campaign yet. The first task is proving reliable world state and formation movement.
