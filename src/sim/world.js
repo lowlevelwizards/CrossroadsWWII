@@ -1,3 +1,4 @@
+import {trafficFrame,passingTarget} from "./traffic.js";
 import {DT} from "../core/clock.js";
 import {SpatialGrid} from "../core/spatial.js";
 import {inside,intersects,validateTerrain,planRoute} from "../world/navigation.js";
@@ -31,17 +32,24 @@ export function createWorld(scenario){
   }
   function block(s,reason){s.status="blocked";s.phase="blocked";s.reason=reason;s.route=[];}
   function adopt(s,mode,slots,pad){s.mode=mode;s.slots=slots;s.pad=pad;}
-  function settle(s){
+  function settle(s,traffic=null){
     let settled=true;
     for(let i=0;i<s.members.length;i++){
       const a=s.members[i],p=bounded(slotPoint(s,s.slots[i],s.heading));
-      const result=move(a,p.x,p.z,3.5,0.25);
+      const preference=traffic&&passingTarget(a,p,s.heading,traffic);
+      let result;
+      if(preference){
+        const v=bounded(preference);
+        result=move(a,v.x,v.z,3.5,0.25);
+        if(result==="blocked")result=move(a,p.x,p.z,3.5,0.25);
+        else result="moving"; // reaching a temporary passing point is not slot arrival
+      }else result=move(a,p.x,p.z,3.5,0.25);
       if(result==="blocked"){block(s,"member-obstructed");return false;}
       if(result!=="arrived")settled=false;
     }
     return settled;
   }
-  function run(s){
+  function run(s,traffic){
     if(s.status!=="moving")return;
     if(s.phase==="reform"){
       if(settle(s))s.phase=s.route.length?"turn":"finish";
@@ -61,7 +69,7 @@ export function createWorld(scenario){
       if(!p){s.phase="finish";return;}
       const result=move(s,p.x,p.z,3,s.pad);
       if(result==="blocked"){block(s,"route-obstructed");return;}
-      if(!settle(s)&&s.status==="blocked")return;
+      if(!settle(s,result==="arrived"?null:traffic)&&s.status==="blocked")return;
       if(result==="arrived"){s.route.shift();s.phase="reform";}
       return;
     }
@@ -92,7 +100,8 @@ export function createWorld(scenario){
         else block(s,"no-clear-route");
         events.push({tick,...c});
       }
-      for(const s of squads.values())run(s);
+      const traffic=[...squads.values()].some(s=>s.status==="moving"&&s.phase==="travel")?trafficFrame(actors):null;
+      for(const s of squads.values())run(s,traffic);
       grid.rebuild(actors);
     },
     snapshot(){return {tick,seconds:tick*DT,width,depth,terrain:terrain.map(r=>({...r})),actors:actors.map(({id,squadId,side,x,z})=>({id,squadId,side,x,z})),squads:[...squads.values()].map(({id,side,x,z,heading,mode,phase,target,route,status,reason})=>({id,side,x,z,heading,mode,phase,target:target&&{...target},route:route.map(p=>({...p})),status,reason}))};},
